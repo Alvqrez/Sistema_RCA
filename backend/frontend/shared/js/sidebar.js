@@ -205,6 +205,11 @@
             texto: "Utilerías del sistema",
             icono: "lucide:settings",
           },
+          {
+            href: "../../admin/pages/nodo.html",
+            texto: "Conexión con NODO",
+            icono: "lucide:link",
+          },
         ],
       },
     ],

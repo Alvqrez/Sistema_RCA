@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="es-MX">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Conexión con NODO — RCA</title>
+    <script>
+      if (localStorage.getItem("tema") === "oscuro")
+        document.documentElement.classList.add("dark-mode");
+    </script>
+    <link rel="icon" type="image/png" href="../../assets/images/icons/favicon-32.png" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500&display=swap" />
+    <link rel="stylesheet" href="../../shared/css/rca.css" />
+    <link rel="stylesheet" href="../../shared/css/rca-app.css" />
+    <style>
+      .nodo-tabla { width: 100%; border-collapse: collapse; }
+      .nodo-tabla th {
+        font-size: .73rem; font-weight: 700; text-transform: uppercase; letter-spacing: .05em;
+        color: var(--text-muted); padding: 10px 14px; text-align: left;
+        border-bottom: 1px solid var(--border); background: var(--bg-secondary);
+      }
+      .nodo-tabla td { padding: 12px 14px; font-size: .88rem; border-bottom: 1px solid var(--border); color: var(--text-primary); vertical-align: middle; }
+      .nodo-tabla tr:last-child td { border-bottom: none; }
+      .nodo-tabla small { display: block; color: var(--text-muted); font-size: .78rem; margin-top: 2px; }
+      .nodo-motivo { display: inline-block; padding: 3px 10px; border-radius: 999px; font-size: .75rem; font-weight: 600; background: var(--bg-secondary); white-space: nowrap; }
+      .nodo-motivo.m-conflicto, .nodo-motivo.m-sin_control { color: var(--danger, #ef4444); }
+      .nodo-acciones { display: flex; gap: 6px; align-items: center; justify-content: flex-end; flex-wrap: wrap; }
+      .nodo-acciones select { min-height: 36px; padding: 0 10px; border: 1px solid var(--border); border-radius: 8px; background: var(--card-bg); color: var(--text-primary); font: inherit; font-size: .82rem; max-width: 220px; }
+      .nodo-aviso[hidden] { display: none !important; }
+      .nodo-aviso { padding: 14px 18px; margin-bottom: 16px; border-left: 3px solid var(--danger, #ef4444); }
+      .nodo-como { padding: 18px 20px; margin-top: 16px; font-size: .88rem; color: var(--text-muted); line-height: 1.6; }
+      .nodo-como h2 { font-size: 1rem; color: var(--text-primary); margin: 0 0 6px; }
+      .nodo-como ol { margin: 0; padding-left: 20px; list-style: decimal; }
+      .nodo-como li + li { margin-top: 4px; }
+      .nodo-mono { font-family: "Geist Mono", monospace; }
+      @media (max-width: 720px) {
+        .nodo-tabla thead { display: none; }
+        .nodo-tabla tr { display: block; padding: 12px 14px; border-bottom: 1px solid var(--border); }
+        .nodo-tabla td { display: block; border: 0; padding: 4px 0; }
+        .nodo-acciones { justify-content: flex-start; margin-top: 6px; }
+      }
+    </style>
+    <script src="../../shared/js/iconos.js"></script>
+  </head>
+  <body>
+    <div class="layout">
+      <aside class="sidebar"></aside>
+      <main class="content">
+
+        <div class="page-header-v2">
+          <div>
+            <h1>Conexión con NODO</h1>
+            <p class="page-subtitle">Entrar con NODO y alta automática de alumnos registrados en NODO</p>
+          </div>
+          <div class="header-actions">
+            <button class="btn btn-primary" id="btnSincronizar">
+              <iconify-icon icon="lucide:refresh-cw"></iconify-icon> Sincronizar ahora
+            </button>
+          </div>
+        </div>
+
+        <div class="stats-row" style="margin-bottom:20px">
+          <div class="stat-card">
+            <div class="stat-icon"><iconify-icon icon="lucide:link"></iconify-icon></div>
+            <div><div class="stat-val" id="statEstado">—</div><div class="stat-lbl" id="statUltima">Última sincronización: —</div></div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-icon"><iconify-icon icon="lucide:user-plus"></iconify-icon></div>
+            <div><div class="stat-val" id="statCreadas">—</div><div class="stat-lbl">Alumnos creados desde NODO</div></div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-icon"><iconify-icon icon="usuarioOk"></iconify-icon></div>
+            <div><div class="stat-val" id="statVinculados">—</div><div class="stat-lbl">Cuentas vinculadas a NODO</div></div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-icon"><iconify-icon icon="lucide:inbox"></iconify-icon></div>
+            <div><div class="stat-val" id="statPendientes">—</div><div class="stat-lbl">Por revisar</div></div>
+          </div>
+        </div>
+
+        <div class="card nodo-aviso" id="avisoError" hidden></div>
+
+        <div class="card" style="overflow:hidden">
+          <div style="overflow-x:auto">
+            <table class="nodo-tabla">
+              <thead>
+                <tr><th>Persona</th><th>No. de control</th><th>Motivo</th><th style="text-align:right">Qué hacer</th></tr>
+              </thead>
+              <tbody id="tablaBody">
+                <tr><td colspan="4" style="text-align:center;padding:30px;color:var(--text-muted)">Cargando…</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="card nodo-como">
+          <h2>Cómo funciona</h2>
+          <ol>
+            <li>Cada alumno que termina su registro en NODO se da de alta aquí solo, con su número de control real, su nombre (los dos últimos apellidos; corrígelo en Alumnos si hace falta) y su carrera.</li>
+            <li>Entra con el botón «Entrar con NODO». Su contraseña de RCA es distinta a la de NODO: en su primer acceso puede crearla para entrar también con su número de control.</li>
+            <li>Si su carrera no coincide con una de RCA o su número ya está vinculado a otra cuenta, queda aquí para que lo revises.</li>
+            <li>Los docentes no se crean desde NODO: dalos de alta tú en Maestros. La primera vez que entren con NODO se vinculan solos si su correo institucional es el mismo en los dos sistemas.</li>
+            <li>Los administradores nunca entran por NODO: solo con su usuario y contraseña de RCA. Los roles de NODO no llegan a RCA.</li>
+          </ol>
+        </div>
+
+      </main>
+    </div>
+
+    <div id="toast-container"></div>
+    <script src="../../shared/js/config.js"></script>
+    <script src="../../shared/js/sidebar.js"></script>
+    <script src="../../admin/js/nodo.js"></script>
+  </body>
+</html>
