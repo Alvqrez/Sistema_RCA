@@ -12,6 +12,17 @@
       href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500&display=swap"
     />
     <link rel="stylesheet" href="../css/rca.css" />
+    <style>
+      /* «Entrar con NODO»: separador «o» y botón con la marca de NODO */
+      .login-o { display: flex; align-items: center; gap: 12px; margin: 4px 0; font-size: var(--t-xs); color: var(--subtle); text-transform: uppercase; letter-spacing: .14em; }
+      .login-o::before, .login-o::after { content: ""; flex: 1; height: 1px; background: var(--line); }
+      .btn-nodo { justify-content: space-between; padding: 6px 6px 6px 22px; }
+      .btn-nodo .btn-ico { background: #0b0c10; }
+      .btn-nodo small { display: block; font-weight: 400; font-size: var(--t-xs); color: var(--muted); }
+      .btn-nodo span:first-child { text-align: left; line-height: 1.25; }
+      .btn-nodo.loading { opacity: .75; pointer-events: none; }
+      #btnAhoraNo[hidden], .modal .campo[hidden] { display: none !important; }
+    </style>
     <script>
       // Mismo tema que el resto de la app (clave «tema» que guarda sidebar.js)
       try {
@@ -90,6 +101,14 @@
               <span>Iniciar sesión</span><span class="btn-ico"><i data-ico="entrar"></i></span>
             </button>
           </form>
+
+          <div class="login-o" data-anim style="--i: 5">o</div>
+          <a class="btn btn-ghost btn-block btn-nodo" id="btnNodo" href="/auth/nodo" data-anim style="--i: 5">
+            <span>Entrar con NODO<small>Con tu cuenta de la comunidad del Tec</small></span>
+            <span class="btn-ico" aria-hidden="true">
+              <svg width="22" height="22" viewBox="0 0 32 32"><circle cx="16" cy="16" r="10" fill="none" stroke="#FF5A1F" stroke-width="3.5" stroke-linecap="round" stroke-dasharray="46 17" transform="rotate(-50 16 16)" /><circle cx="16" cy="16" r="3.5" fill="#F3EFE6" /></svg>
+            </span>
+          </a>
 
           <p class="login-ayuda" data-anim style="--i: 5">
             ¿Olvidaste tu contraseña? La administración de tu plantel puede restablecerla.
@@ -170,6 +189,7 @@
           </div>
         </div>
         <div class="modal-pie">
+          <button type="button" class="btn btn-ghost" id="btnAhoraNo" hidden>Ahora no</button>
           <button type="button" class="btn btn-primary btn-submit" id="btnCambiar">
             <span>Guardar y continuar</span><span class="btn-ico"><i data-ico="check"></i></span>
           </button>
@@ -191,6 +211,8 @@
       let _tokenTemporal = null;
       let _rolTemporal = null;
       let _nombreTemporal = null;
+      // Entró con NODO: crea su contraseña de RCA sin la «actual» (no la conoce) y puede dejarlo para después.
+      let _viaNodo = false;
 
       function seleccionarRol(btn) {
         document
@@ -307,7 +329,7 @@
 
         errorEl.classList.remove("visible");
 
-        if (!actual || !nueva || !confirmar) {
+        if ((!_viaNodo && !actual) || !nueva || !confirmar) {
           errorEl.textContent = "Completa todos los campos.";
           errorEl.classList.add("visible");
           return;
@@ -328,16 +350,17 @@
         btn.innerHTML = HTML_GUARDANDO;
 
         try {
-          const res = await fetch(`${API_URL}/cambiar-password`, {
+          const res = await fetch(`${API_URL}${_viaNodo ? "/auth/nodo/password" : "/cambiar-password"}`, {
             method: "POST",
             headers: {
               "Content-Type": "application/json",
               Authorization: `Bearer ${_tokenTemporal}`,
             },
-            body: JSON.stringify({
-              password_actual: actual,
-              password_nuevo: nueva,
-            }),
+            body: JSON.stringify(
+              _viaNodo
+                ? { password_nuevo: nueva }
+                : { password_actual: actual, password_nuevo: nueva },
+            ),
           });
           const data = await res.json();
 
@@ -397,6 +420,65 @@
           document.getElementById("user").focus();
         }),
       );
+
+      // ── Regreso desde NODO (/auth/nodo/callback → #nodo=<pase> o #nodo_error=<motivo>) ─────
+      const ERRORES_NODO = {
+        apagado: "La entrada con NODO todavía no está configurada en RCA.",
+        cancelado: "Cancelaste la entrada con NODO.",
+        sesion: "La entrada con NODO tardó demasiado. Vuelve a intentarlo.",
+        carrera: "Tu carrera todavía no está dada de alta en RCA. La administración revisará tu cuenta.",
+        conflicto: "Tu número de control ya está vinculado a otra cuenta de NODO. Escribe a la administración.",
+        sin_control: "Tu cuenta de NODO no tiene un número de control válido para RCA.",
+        sin_cuenta: "Los docentes necesitan que la administración de RCA los dé de alta primero, con el mismo correo institucional que usan en NODO.",
+        solo_password: "Las cuentas de administración entran con su usuario y contraseña de RCA, no con NODO.",
+        error: "No se pudo entrar con NODO. Inténtalo en unos minutos.",
+      };
+      function modoNodo() {
+        _viaNodo = true;
+        document.getElementById("passActual").closest(".campo").hidden = true;
+        document.getElementById("mcpTitulo").textContent = "Crea tu contraseña de RCA";
+        document.getElementById("mcpTexto").textContent =
+          "Entraste con NODO. Si quieres entrar también con tu número de control, crea una contraseña solo para RCA (distinta a la de NODO). Puedes hacerlo después.";
+        const ahoraNo = document.getElementById("btnAhoraNo");
+        ahoraNo.hidden = false;
+        ahoraNo.addEventListener("click", () =>
+          guardarSesionYRedirigir(_tokenTemporal, _rolTemporal, _nombreTemporal),
+        );
+      }
+      (async function regresoDeNodo() {
+        const h = new URLSearchParams(location.hash.slice(1));
+        if (!h.has("nodo") && !h.has("nodo_error")) return;
+        history.replaceState(null, "", location.pathname + location.search);
+        if (h.has("nodo_error")) {
+          mostrarError(ERRORES_NODO[h.get("nodo_error")] || ERRORES_NODO.error);
+          return;
+        }
+        const btn = document.getElementById("btnNodo");
+        btn.classList.add("loading");
+        try {
+          const res = await fetch(`${API_URL}/auth/nodo/canjear`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ codigo: h.get("nodo") }),
+          });
+          const data = await res.json();
+          if (!data.success) throw new Error(data.message || ERRORES_NODO.error);
+          if (data.primer_acceso) {
+            _tokenTemporal = data.token;
+            _rolTemporal = data.rol;
+            _nombreTemporal = data.nombre;
+            modoNodo();
+            document.getElementById("modalCambioPass").classList.add("visible");
+            setTimeout(() => document.getElementById("passNueva").focus(), 80);
+            btn.classList.remove("loading");
+            return;
+          }
+          guardarSesionYRedirigir(data.token, data.rol, data.nombre);
+        } catch (e) {
+          btn.classList.remove("loading");
+          mostrarError(e instanceof TypeError ? "No se pudo conectar con el servidor. Verifica que el sistema esté activo." : e.message || ERRORES_NODO.error);
+        }
+      })();
 
       // Cargar stats del panel institucional
       (async function cargarStats() {

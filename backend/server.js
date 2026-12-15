@@ -296,6 +296,9 @@ app.use(
   require("./src/routes/shared/modificacion_final"),
 );
 
+// NODO: «Entrar con NODO» y alta automática de alumnos (src/routes/nodo.js)
+require("./src/routes/nodo")(app);
+
 // ── NOTIFICACIONES ──
 app.get("/api/notificaciones", verificarToken, (req, res) => {
   res.json([]);
