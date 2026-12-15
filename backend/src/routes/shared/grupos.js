@@ -19,7 +19,11 @@ router.get("/", verificarToken, (req, res) => {
       CONCAT(mae.nombre, ' ', mae.apellido_paterno) AS nombre_maestro,
       g.id_periodo,
       pe.descripcion AS descripcion_periodo, YEAR(pe.fecha_inicio) AS anio,
-      g.limite_alumnos, g.estatus
+      g.limite_alumnos, g.estatus,
+      g.letra, m.clave_grupo,
+      CONCAT(COALESCE(m.clave_grupo, g.clave_materia), '-', COALESCE(g.letra, g.id_grupo)) AS nombre_grupo,
+      g.dias_clase, TIME_FORMAT(g.hora_inicio, '%H:%i') AS hora_inicio,
+      TIME_FORMAT(g.hora_fin, '%H:%i') AS hora_fin, g.limite_faltas
     FROM grupo g
     JOIN materia  m   ON g.clave_materia   = m.clave_materia
     JOIN maestro  mae ON g.rfc  = mae.rfc
@@ -57,7 +61,11 @@ router.get("/mis-grupos", verificarToken, (req, res) => {
       CONCAT(mae.nombre, ' ', mae.apellido_paterno) AS nombre_maestro,
       g.id_periodo,
       pe.descripcion AS descripcion_periodo, YEAR(pe.fecha_inicio) AS anio,
-      g.limite_alumnos, g.estatus
+      g.limite_alumnos, g.estatus,
+      g.letra, m.clave_grupo,
+      CONCAT(COALESCE(m.clave_grupo, g.clave_materia), '-', COALESCE(g.letra, g.id_grupo)) AS nombre_grupo,
+      g.dias_clase, TIME_FORMAT(g.hora_inicio, '%H:%i') AS hora_inicio,
+      TIME_FORMAT(g.hora_fin, '%H:%i') AS hora_fin, g.limite_faltas
     FROM grupo g
     JOIN materia  m   ON g.clave_materia   = m.clave_materia
     JOIN maestro  mae ON g.rfc  = mae.rfc
@@ -81,7 +89,11 @@ router.get("/:id", verificarToken, (req, res) => {
       CONCAT(mae.nombre, ' ', mae.apellido_paterno) AS nombre_maestro,
       g.id_periodo,
       pe.descripcion AS descripcion_periodo,
-      g.limite_alumnos, g.estatus
+      g.limite_alumnos, g.estatus,
+      g.letra, m.clave_grupo,
+      CONCAT(COALESCE(m.clave_grupo, g.clave_materia), '-', COALESCE(g.letra, g.id_grupo)) AS nombre_grupo,
+      g.dias_clase, TIME_FORMAT(g.hora_inicio, '%H:%i') AS hora_inicio,
+      TIME_FORMAT(g.hora_fin, '%H:%i') AS hora_fin, g.limite_faltas
     FROM grupo g
     JOIN materia  m   ON g.clave_materia   = m.clave_materia
     JOIN maestro  mae ON g.rfc  = mae.rfc
@@ -174,6 +186,17 @@ router.post("/csv", soloAdmin, async (req, res) => {
           (err) => (err ? fail(err) : ok()),
         );
       });
+      // Letra para el grupo recién importado (si aún no tiene)
+      await new Promise((ok) =>
+        siguienteLetra(clave_materia.trim(), parseInt(id_periodo), (eL, letra) => {
+          if (eL) return ok();
+          db.query(
+            "UPDATE grupo SET letra = ? WHERE clave_materia = ? AND id_periodo = ? AND rfc = ? AND letra IS NULL",
+            [letra, clave_materia.trim(), parseInt(id_periodo), rfc.trim()],
+            () => ok(),
+          );
+        }),
+      );
       insertados++;
     } catch (e) {
       let motivo = e.message;
@@ -209,19 +232,68 @@ router.post("/", soloAdmin, (req, res) => {
       error: "Clave de materia, número de empleado y periodo son requeridos",
     });
   }
+  const horario = validarHorario(req.body);
+  if (horario.error) return res.status(400).json({ error: horario.error });
 
-  insertarGrupo(res, clave_materia, rfc, id_periodo, limite_alumnos);
+  siguienteLetra(clave_materia, id_periodo, (errL, letra) => {
+    if (errL) return res.status(500).json({ error: "Error interno del servidor" });
+    insertarGrupo(res, clave_materia, rfc, id_periodo, limite_alumnos, letra, horario);
+  });
 });
 
-function insertarGrupo(res, clave_materia, rfc, id_periodo, limite_alumnos) {
+// ── Letra del grupo: A, B, C… por materia y periodo; nunca se reutiliza ──
+function letraANumero(l) {
+  return String(l || "").toUpperCase().split("").reduce((n, c) => n * 26 + (c.charCodeAt(0) - 64), 0);
+}
+function numeroALetra(n) {
+  let s = "";
+  while (n > 0) { const r = (n - 1) % 26; s = String.fromCharCode(65 + r) + s; n = Math.floor((n - 1) / 26); }
+  return s;
+}
+function siguienteLetra(clave_materia, id_periodo, cb) {
   db.query(
-    `INSERT INTO grupo (clave_materia, rfc, id_periodo, limite_alumnos)
-     VALUES (?, ?, ?, ?)`,
+    "SELECT letra FROM grupo WHERE clave_materia = ? AND id_periodo = ? AND letra IS NOT NULL",
+    [clave_materia, id_periodo],
+    (err, rows) => {
+      if (err) return cb(err);
+      const max = rows.reduce((m, r) => Math.max(m, letraANumero(r.letra)), 0);
+      cb(null, numeroALetra(max + 1));
+    },
+  );
+}
+
+// ── Horario: días de clase + una hora de inicio y fin para todos los días ──
+const DIAS_VALIDOS = ["lun", "mar", "mie", "jue", "vie", "sab"];
+function validarHorario(body) {
+  const tiene = ["dias_clase", "hora_inicio", "hora_fin"].some((k) => k in body);
+  if (!tiene) return { definido: false };
+  let dias = body.dias_clase;
+  if (typeof dias === "string") dias = dias.split(",");
+  dias = (Array.isArray(dias) ? dias : []).map((d) => String(d).trim().toLowerCase()).filter(Boolean);
+  if (dias.some((d) => !DIAS_VALIDOS.includes(d))) return { error: "Días de clase no válidos" };
+  const hi = body.hora_inicio || null, hf = body.hora_fin || null;
+  const reHora = /^([01]\d|2[0-3]):[0-5]\d$/;
+  if (!dias.length && !hi && !hf) return { definido: true, dias: null, hi: null, hf: null };
+  if (!dias.length || !hi || !hf) return { error: "Para el horario indica los días, la hora de inicio y la de fin" };
+  if (!reHora.test(hi) || !reHora.test(hf)) return { error: "La hora debe tener el formato HH:MM" };
+  if (hf <= hi) return { error: "La hora de fin debe ser posterior a la de inicio" };
+  return { definido: true, dias: DIAS_VALIDOS.filter((d) => dias.includes(d)).join(","), hi, hf };
+}
+
+function insertarGrupo(res, clave_materia, rfc, id_periodo, limite_alumnos, letra, horario) {
+  const h = horario && horario.definido ? horario : { dias: null, hi: null, hf: null };
+  db.query(
+    `INSERT INTO grupo (clave_materia, letra, rfc, id_periodo, limite_alumnos, dias_clase, hora_inicio, hora_fin)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
     [
       clave_materia,
+      letra,
       rfc,
       id_periodo,
       limite_alumnos ?? 30,
+      h.dias,
+      h.hi,
+      h.hf,
     ],
     (err, result) => {
       if (err) {
@@ -319,11 +391,16 @@ router.post("/:id/unidades/auto-vincular", maestroOAdmin, (req, res) => {
 // ─── PUT editar grupo ─────────────────────────────────────────────────────
 router.put("/:id", soloAdmin, (req, res) => {
   const { limite_alumnos, estatus } = req.body;
+  const horario = validarHorario(req.body);
+  if (horario.error) return res.status(400).json({ error: horario.error });
+  const camposHorario = horario.definido ? ", dias_clase = ?, hora_inicio = ?, hora_fin = ?" : "";
+  const valoresHorario = horario.definido ? [horario.dias, horario.hi, horario.hf] : [];
   db.query(
-    `UPDATE grupo SET limite_alumnos = ?, estatus = ? WHERE id_grupo = ?`,
+    `UPDATE grupo SET limite_alumnos = ?, estatus = ?${camposHorario} WHERE id_grupo = ?`,
     [
       limite_alumnos ?? 30,
       estatus ?? "Activo",
+      ...valoresHorario,
       req.params.id,
     ],
     (err, result) => {

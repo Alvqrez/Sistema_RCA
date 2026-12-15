@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="es-MX">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Calendario — RCA</title>
+    <script>
+      if (localStorage.getItem("tema") === "oscuro")
+        document.documentElement.classList.add("dark-mode");
+    </script>
+    <link rel="icon" type="image/png" href="../../assets/images/icons/favicon-32.png" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500&display=swap" />
+    <link rel="stylesheet" href="../../shared/css/rca.css" />
+    <link rel="stylesheet" href="../../shared/css/rca-app.css" />
+    <script src="../../shared/js/iconos.js"></script>
+  </head>
+  <body>
+    <div class="layout">
+      <aside class="sidebar"></aside>
+      <main class="content">
+        <div class="page-header-v2">
+          <div>
+            <h1>Calendario</h1>
+            <p class="page-subtitle">Clases por día: tema visto y pase de lista.</p>
+          </div>
+          <div class="header-actions cal-filtros">
+            <select id="filtroGrupo" aria-label="Grupo">
+              <option value="">Todos los grupos</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="cal-layout">
+          <!-- Mes -->
+          <section class="card cal-mes" aria-labelledby="tituloMes">
+            <div class="cal-mes-head">
+              <h2 id="tituloMes">—</h2>
+              <div class="cal-nav">
+                <button type="button" class="btn btn-outline btn-sm" id="btnHoy">Hoy</button>
+                <button type="button" class="btn-icon" id="btnMesAnt" aria-label="Mes anterior"><iconify-icon icon="lucide:chevron-left"></iconify-icon></button>
+                <button type="button" class="btn-icon" id="btnMesSig" aria-label="Mes siguiente"><iconify-icon icon="lucide:chevron-right"></iconify-icon></button>
+              </div>
+            </div>
+            <div class="cal-dias-semana" aria-hidden="true">
+              <span>Lun</span><span>Mar</span><span>Mié</span><span>Jue</span><span>Vie</span><span>Sáb</span><span>Dom</span>
+            </div>
+            <div class="cal-grid" id="calGrid" role="grid" aria-labelledby="tituloMes"></div>
+            <p class="cal-nota" id="calNota" hidden></p>
+          </section>
+
+          <!-- Día / clase -->
+          <section class="card cal-panel" id="panelDia" aria-live="polite">
+            <div id="panelContenido"></div>
+          </section>
+        </div>
+      </main>
+    </div>
+
+    <!-- Proyección del QR (pantalla completa) -->
+    <div class="qr-proyeccion" id="qrProyeccion" hidden role="dialog" aria-modal="true" aria-labelledby="qrProyTitulo">
+      <button type="button" class="qr-proy-cerrar" id="btnCerrarProyeccion" aria-label="Cerrar proyección"><iconify-icon icon="lucide:x"></iconify-icon></button>
+      <div class="qr-proy-info">
+        <p class="qr-proy-grupo" id="qrProyTitulo">—</p>
+        <p class="qr-proy-tema" id="qrProyTema"></p>
+      </div>
+      <div class="qr-proy-cuerpo">
+        <div class="qr-proy-img" id="qrProyImg"></div>
+        <div class="qr-proy-codigo">
+          <span>Código</span>
+          <b id="qrProyCodigo">——————</b>
+          <div class="qr-barra"><i id="qrProyBarra"></i></div>
+          <small>Escanéalo o entra a RCA → tu materia → «Registrar asistencia» y escribe el código.</small>
+        </div>
+      </div>
+    </div>
+
+    <!-- Agregar clase (reposición) -->
+    <div class="modal-overlay" id="modalReposicion">
+      <div class="modal-panel modal-sm">
+        <div class="modal-header">
+          <div>
+            <h2>Agregar clase</h2>
+            <p id="reposFecha">—</p>
+          </div>
+          <button class="modal-close" type="button" data-cerrar="modalReposicion" aria-label="Cerrar"><iconify-icon icon="lucide:x"></iconify-icon></button>
+        </div>
+        <div class="modal-body">
+          <div class="form-group">
+            <label for="reposGrupo">Grupo</label>
+            <select id="reposGrupo"></select>
+          </div>
+          <div class="form-grid-2">
+            <div class="form-group">
+              <label for="reposInicio">Hora de inicio</label>
+              <input type="time" id="reposInicio" />
+            </div>
+            <div class="form-group">
+              <label for="reposFin">Hora de fin</label>
+              <input type="time" id="reposFin" />
+            </div>
+          </div>
+          <p class="error-msg" id="reposError" hidden></p>
+        </div>
+        <div class="modal-footer">
+          <button class="btn btn-outline" type="button" data-cerrar="modalReposicion">Cancelar</button>
+          <button class="btn btn-primary" type="button" id="btnGuardarReposicion"><iconify-icon icon="lucide:plus"></iconify-icon> Agregar clase</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="toast-container"></div>
+    <script src="../../shared/js/config.js"></script>
+    <script src="../../shared/js/sidebar.js"></script>
+    <script src="../../shared/js/vendor/qrcode.js"></script>
+    <script src="../../shared/js/calendario.js"></script>
+  </body>
+</html>

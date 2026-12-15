@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="es-MX">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex" />
+    <title>Registrar asistencia — RCA</title>
+    <script>
+      try {
+        if (localStorage.getItem("tema") === "oscuro")
+          document.documentElement.classList.add("dark-mode");
+      } catch (e) {}
+    </script>
+    <link rel="icon" type="image/png" href="../../assets/images/icons/favicon-32.png" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500&display=swap" />
+    <link rel="stylesheet" href="../../shared/css/rca.css" />
+    <link rel="stylesheet" href="../../shared/css/rca-app.css" />
+    <script src="../../shared/js/iconos.js"></script>
+  </head>
+  <body>
+    <main class="registro-pagina">
+      <div class="registro-caja" aria-live="polite">
+        <img src="../../assets/images/icons/rca-icon-96.png" width="44" height="44" alt="Sistema RCA" style="border-radius: 50%" />
+        <span class="registro-ico" id="regIco"><span class="spinner"></span></span>
+        <h1 id="regTitulo">Registrando tu asistencia…</h1>
+        <p id="regTexto">Un momento.</p>
+        <a class="btn btn-primary" id="regIr" href="portalAlumno.html" hidden>Ir a mis calificaciones</a>
+      </div>
+    </main>
+
+    <script src="../../shared/js/config.js"></script>
+    <script>
+      (function () {
+        const qs = new URLSearchParams(location.search);
+        const s = Number(qs.get("s"));
+        const c = String(qs.get("c") || "").replace(/\D/g, "");
+        const token = sessionStorage.getItem("token") || localStorage.getItem("token");
+        const rol = localStorage.getItem("rol");
+
+        function mostrar(tipo, titulo, texto) {
+          const ico = document.getElementById("regIco");
+          ico.className = "registro-ico" + (tipo === "ok" ? " is-ok" : tipo === "bad" ? " is-bad" : "");
+          ico.innerHTML = RCAIconos.icono(tipo === "ok" ? "presente" : tipo === "bad" ? "alerta" : "info");
+          document.getElementById("regTitulo").textContent = titulo;
+          document.getElementById("regTexto").textContent = texto;
+          document.getElementById("regIr").hidden = false;
+        }
+
+        if (!s || c.length !== 6) {
+          return mostrar("bad", "El QR no es válido", "Vuelve a escanear el código que proyecta tu docente.");
+        }
+        // Sin sesión de alumno: se guarda el registro y se pide iniciar sesión
+        if (!token || rol !== "alumno") {
+          sessionStorage.setItem("asistencia_pendiente", JSON.stringify({ s, c, t: Date.now() }));
+          document.getElementById("regTitulo").textContent = "Inicia sesión para registrarte";
+          document.getElementById("regTexto").textContent = "Tu asistencia se registrará en cuanto entres.";
+          setTimeout(() => { location.href = "../../shared/pages/login.html"; }, 900);
+          return;
+        }
+        fetch(`${API_URL}/api/asistencia/registrar`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+          body: JSON.stringify({ id_sesion: s, codigo: c, via: "qr" }),
+        })
+          .then(async (r) => {
+            const d = await r.json().catch(() => ({}));
+            if (r.status === 401 || r.status === 403 && /Token/.test(d.error || "")) {
+              sessionStorage.setItem("asistencia_pendiente", JSON.stringify({ s, c, t: Date.now() }));
+              location.href = "../../shared/pages/login.html";
+              return;
+            }
+            if (!r.ok) return mostrar("bad", "No se pudo registrar", d.error || "Intenta de nuevo.");
+            if (d.ya_registrado) return mostrar("ok", "Ya estabas registrado", "Tu asistencia de esta clase ya estaba guardada.");
+            mostrar("ok", "Asistencia registrada", `Quedaste como presente a las ${d.hora}.`);
+          })
+          .catch(() => mostrar("bad", "Sin conexión", "No se pudo conectar con RCA. Revisa tu internet e inténtalo de nuevo."));
+      })();
+    </script>
+  </body>
+</html>

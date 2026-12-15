@@ -370,6 +370,31 @@
             </div>
           </div>
 
+
+            <!-- Horario: días de clase con una misma hora -->
+            <div class="form-group horario-grupo">
+              <label>Horario <span class="opc">(para el calendario y el pase de lista)</span></label>
+              <div class="dias-chips" role="group" aria-label="Días de clase" id="nuevoDias">
+                <label class="dia-op"><input type="checkbox" value="lun" /><span>Lun</span></label>
+                <label class="dia-op"><input type="checkbox" value="mar" /><span>Mar</span></label>
+                <label class="dia-op"><input type="checkbox" value="mie" /><span>Mié</span></label>
+                <label class="dia-op"><input type="checkbox" value="jue" /><span>Jue</span></label>
+                <label class="dia-op"><input type="checkbox" value="vie" /><span>Vie</span></label>
+                <label class="dia-op"><input type="checkbox" value="sab" /><span>Sáb</span></label>
+              </div>
+              <div class="form-grid-2">
+                <div class="form-group">
+                  <label for="nuevoHoraInicio">Hora de inicio</label>
+                  <input type="time" id="nuevoHoraInicio" />
+                </div>
+                <div class="form-group">
+                  <label for="nuevoHoraFin">Hora de fin</label>
+                  <input type="time" id="nuevoHoraFin" />
+                </div>
+              </div>
+            </div>
+            <p class="campo-ayuda">La letra del grupo (A, B, C…) se asigna sola según los grupos de la materia en el periodo.</p>
+
           <!-- Banner de conflicto -->
           <div id="conflictBanner" class="conflict-banner">
             <iconify-icon
@@ -491,6 +516,28 @@
               <option value="Cancelado">Cancelado</option>
             </select>
           </div>
+          <!-- Horario: días de clase con una misma hora -->
+            <div class="form-group horario-grupo">
+              <label>Horario <span class="opc">(para el calendario y el pase de lista)</span></label>
+              <div class="dias-chips" role="group" aria-label="Días de clase" id="editDias">
+                <label class="dia-op"><input type="checkbox" value="lun" /><span>Lun</span></label>
+                <label class="dia-op"><input type="checkbox" value="mar" /><span>Mar</span></label>
+                <label class="dia-op"><input type="checkbox" value="mie" /><span>Mié</span></label>
+                <label class="dia-op"><input type="checkbox" value="jue" /><span>Jue</span></label>
+                <label class="dia-op"><input type="checkbox" value="vie" /><span>Vie</span></label>
+                <label class="dia-op"><input type="checkbox" value="sab" /><span>Sáb</span></label>
+              </div>
+              <div class="form-grid-2">
+                <div class="form-group">
+                  <label for="editHoraInicio">Hora de inicio</label>
+                  <input type="time" id="editHoraInicio" />
+                </div>
+                <div class="form-group">
+                  <label for="editHoraFin">Hora de fin</label>
+                  <input type="time" id="editHoraFin" />
+                </div>
+              </div>
+            </div>
           <div
             id="editGrupoError"
             class="error-msg"

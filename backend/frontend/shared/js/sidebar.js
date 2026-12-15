@@ -65,6 +65,11 @@
         icono: "lucide:layout-dashboard",
       },
       {
+        href: "../../shared/pages/calendario.html",
+        texto: "Calendario",
+        icono: "lucide:calendar-days",
+      },
+      {
         texto: "Catálogo",
         icono: "lucide:folder-open",
         hijos: [
@@ -124,6 +129,11 @@
         href: "../../admin/pages/admin.html",
         texto: "Panel",
         icono: "lucide:layout-dashboard",
+      },
+      {
+        href: "../../shared/pages/calendario.html",
+        texto: "Calendario",
+        icono: "lucide:calendar-days",
       },
       {
         texto: "Catálogo",

@@ -147,15 +147,22 @@ router.get("/:clave", verificarToken, (req, res) => {
 });
 
 // ─── POST crear materia ───────────────────────────────────────────────────
+// Clave corta para nombrar grupos (ej. «4J4»): mayúsculas, sin espacios, opcional
+function normalizarClaveGrupo(v) {
+  const s = String(v ?? "").trim().toUpperCase().replace(/\s+/g, "");
+  return s ? s.slice(0, 10) : null;
+}
+
 router.post("/", soloAdmin, (req, res) => {
   const { clave_materia, nombre_materia, no_unidades } = req.body;
+  const clave_grupo = normalizarClaveGrupo(req.body.clave_grupo);
   if (!clave_materia || !nombre_materia)
     return res.status(400).json({ error: "Clave y nombre son requeridos" });
 
   db.query(
-    `INSERT INTO materia (clave_materia, nombre_materia, no_unidades)
-     VALUES (?, ?, ?)`,
-    [clave_materia, nombre_materia, no_unidades ?? 0],
+    `INSERT INTO materia (clave_materia, nombre_materia, clave_grupo, no_unidades)
+     VALUES (?, ?, ?, ?)`,
+    [clave_materia, nombre_materia, clave_grupo, no_unidades ?? 0],
     (err) => {
       if (err) {
         if (err.code === "ER_DUP_ENTRY")
@@ -176,9 +183,9 @@ router.put("/:clave", soloAdmin, (req, res) => {
     return res.status(400).json({ error: "El nombre es requerido" });
 
   db.query(
-    `UPDATE materia SET nombre_materia=?, no_unidades=?
+    `UPDATE materia SET nombre_materia=?, no_unidades=?${"clave_grupo" in req.body ? ", clave_grupo=?" : ""}
      WHERE clave_materia=?`,
-    [nombre_materia, no_unidades ?? 0, req.params.clave],
+    [nombre_materia, no_unidades ?? 0, ...("clave_grupo" in req.body ? [normalizarClaveGrupo(req.body.clave_grupo)] : []), req.params.clave],
     (err, result) => {
       if (err)
         return res.status(500).json({ error: "Error interno del servidor" });

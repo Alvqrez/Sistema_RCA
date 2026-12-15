@@ -599,6 +599,32 @@ async function cargarResultadosExistentes() {
       }
     });
   });
+
+  await prellenarAsistencia();
+}
+
+// Calendario → actividad «Asistencia»: el porcentaje de asistencia de la unidad
+// prellena la calificación de los alumnos que aún no la tienen capturada. El
+// docente puede corregirla; se guarda al presionar «Guardar» como cualquier otra.
+async function prellenarAsistencia() {
+  const acts = estado.actividades.filter((a) => /asistencia/i.test(a.nombre_tipo || a.nombre_actividad || ""));
+  if (!acts.length || !estado.grupoId || !estado.unidadId) return;
+  try {
+    const r = await fetch(
+      `${API_URL}/api/asistencia/resumen/${estado.grupoId}?id_unidad=${estado.unidadId}`,
+      { headers: { Authorization: `Bearer ${token()}` } },
+    );
+    if (!r.ok) return;
+    const d = await r.json();
+    Object.entries(d.alumnos || {}).forEach(([nc, o]) => {
+      if (o.porcentaje === null || o.porcentaje === undefined) return;
+      acts.forEach((a) => {
+        if (!estado.resultados[nc]) estado.resultados[nc] = {};
+        if (estado.resultados[nc][a.id_actividad]) return; // ya capturada: manda el docente
+        estado.resultados[nc][a.id_actividad] = { cal: o.porcentaje, estatus: null, _pendiente: true, _auto: true };
+      });
+    });
+  } catch (_) {}
 }
 
 async function cargarBonusUnidad() {
@@ -710,7 +736,7 @@ function renderTablaCalificaciones() {
       const r = estado.resultados[al.no_control]?.[a.id_actividad];
       const val = r?.estatus === "NP" ? "" : (r?.cal ?? "");
       tbody += `<td>
-        <input class="grade-input" type="number" min="0" max="100"
+        <input class="grade-input${r?._auto ? " cal-auto" : ""}" type="number" min="0" max="100"${r?._auto ? ` title="Calculada del pase de lista (${val} %). Puedes corregirla."` : ""}
           data-actividad="${a.id_actividad}"
           data-no_control="${al.no_control}"
           data-ponderacion="${a.ponderacion}"
@@ -974,7 +1000,7 @@ function abrirModalActividades(no_control) {
       <td style="font-weight:500">${a.nombre_tipo || a.nombre_actividad || "Actividad"}${lock}</td>
       <td><span style="font-size:0.78rem;color:var(--text-muted)">${a.ponderacion}%</span></td>
       <td>
-        <input class="grade-input modal-act-input" type="number" min="0" max="100"
+        <input class="grade-input modal-act-input${r?._auto ? " cal-auto" : ""}" type="number" min="0" max="100"${r?._auto ? ` title="Calculada del pase de lista (${val} %). Puedes corregirla."` : ""}
           data-actividad="${a.id_actividad}" data-ponderacion="${a.ponderacion}"
           data-no_control="${no_control}"
           value="${val}" placeholder="${r?.estatus === "NP" ? "NP" : "—"}"

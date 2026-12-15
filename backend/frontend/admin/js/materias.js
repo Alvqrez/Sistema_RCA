@@ -214,6 +214,7 @@ form.addEventListener("submit", async function (e) {
     clave_materia: document.getElementById("claveMateria").value.trim(),
     nombre_materia: document.getElementById("nombreMateria").value.trim(),
     no_unidades: parseInt(document.getElementById("noUnidades").value) || 0,
+    clave_grupo: document.getElementById("claveGrupo").value.trim(),
   };
 
   if (!materia.nombre_materia) {
@@ -298,6 +299,7 @@ async function editarMateria(clave) {
     document.getElementById("claveMateria").disabled = true;
     document.getElementById("nombreMateria").value = data.nombre_materia;
     document.getElementById("noUnidades").value = data.no_unidades;
+    document.getElementById("claveGrupo").value = data.clave_grupo || "";
     renderChips();
 
     document.getElementById("tituloFormMateria").textContent = "Editar materia";

@@ -282,6 +282,7 @@ app.use("/api/unidades", require("./src/routes/maestro/unidades"));
 
 // SHARED
 app.use("/api/grupos", require("./src/routes/shared/grupos"));
+app.use("/api/asistencia", require("./src/routes/shared/asistencia"));
 app.use("/api/reportes", require("./src/routes/shared/reportes"));
 app.use(
   "/api/tipo-actividades",

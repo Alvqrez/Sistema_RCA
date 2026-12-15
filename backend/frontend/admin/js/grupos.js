@@ -65,6 +65,7 @@ function abrirModalNuevoGrupo() {
   document.getElementById("numeroEmpleado").value = "";
   document.getElementById("idPeriodo").value = "";
   document.getElementById("limiteAlumnos").value = "30";
+  ponerHorario("nuevo", "", "", "");
   document.getElementById("conflictBanner").classList.remove("visible");
   document.getElementById("modalNuevoGrupo").classList.add("active");
 }
@@ -94,6 +95,23 @@ function toggleDia(chip) {
 
 
 
+// ─── Horario (días + hora de inicio y fin) ───────────────────────────────────
+function leerHorario(prefijo) {
+  const dias = [...document.querySelectorAll("#" + prefijo + "Dias input:checked")].map((c) => c.value);
+  const hi = document.getElementById(prefijo + "HoraInicio").value;
+  const hf = document.getElementById(prefijo + "HoraFin").value;
+  if (!dias.length && !hi && !hf) return { dias_clase: [], hora_inicio: null, hora_fin: null };
+  if (!dias.length || !hi || !hf) return { error: "Para el horario elige los días y las horas de inicio y fin." };
+  if (hf <= hi) return { error: "La hora de fin debe ser posterior a la de inicio." };
+  return { dias_clase: dias, hora_inicio: hi, hora_fin: hf };
+}
+function ponerHorario(prefijo, dias, hi, hf) {
+  const lista = String(dias || "").split(",");
+  document.querySelectorAll("#" + prefijo + "Dias input").forEach((c) => (c.checked = lista.includes(c.value)));
+  document.getElementById(prefijo + "HoraInicio").value = hi || "";
+  document.getElementById(prefijo + "HoraFin").value = hf || "";
+}
+
 // ─── Guardar grupo con validación de conflicto ────────────────────────────────
 async function guardarNuevoGrupo() {
   const token = localStorage.getItem("token");
@@ -104,6 +122,12 @@ async function guardarNuevoGrupo() {
     id_periodo: document.getElementById("idPeriodo").value,
     limite_alumnos: document.getElementById("limiteAlumnos").value || 30,
   };
+  const horarioNuevo = leerHorario("nuevo");
+  if (horarioNuevo.error) {
+    toastGrupo(horarioNuevo.error, "error");
+    return;
+  }
+  Object.assign(grupo, horarioNuevo);
 
   if (!grupo.clave_materia || !grupo.rfc || !grupo.id_periodo) {
     toastGrupo("Selecciona materia, maestro y periodo.", "error");
@@ -477,7 +501,8 @@ async function editarGrupo(id_grupo) {
     if (!r.ok) throw new Error();
     const g = await r.json();
 
-    document.getElementById("editGrupoId").textContent = `Grupo #${id_grupo}`;
+    document.getElementById("editGrupoId").textContent = g.nombre_grupo || `Grupo #${id_grupo}`;
+    ponerHorario("edit", g.dias_clase, g.hora_inicio, g.hora_fin);
     document.getElementById("editLimite").value = g.limite_alumnos ?? 30;
     document.getElementById("editEstatus").value = g.estatus ?? "Activo";
     document.getElementById("editGrupoError").style.display = "none";
@@ -503,6 +528,13 @@ async function guardarEdicionGrupo() {
 
     estatus: document.getElementById("editEstatus").value,
   };
+  const horarioEdit = leerHorario("edit");
+  if (horarioEdit.error) {
+    errEl.textContent = horarioEdit.error;
+    errEl.style.display = "block";
+    return;
+  }
+  Object.assign(body, horarioEdit);
 
   try {
     const r = await fetch(`${API_URL}/api/grupos/${_editGrupoId}`, {

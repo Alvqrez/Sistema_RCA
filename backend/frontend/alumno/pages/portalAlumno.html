@@ -232,6 +232,16 @@
             </div>
           </div>
         </div>
+        <!-- Asistencia: clases de hoy y registro con el código del salón -->
+        <div class="card" id="cardAsistenciaHoy">
+          <div class="card-title">
+            <iconify-icon icon="lucide:calendar-check"></iconify-icon>
+            Clases de hoy
+            <span class="badge" id="asisHoyFecha" style="margin-left: auto"></span>
+          </div>
+          <div id="asisHoy"><div class="empty-state"><iconify-icon icon="lucide:loader-2"></iconify-icon><p>Cargando…</p></div></div>
+        </div>
+
         <div class="card card-collapsible" id="cardCursando" data-open="true">
           <div class="card-title">
             <iconify-icon icon="mdi:book-open-outline"></iconify-icon>
@@ -342,12 +352,46 @@
             </div>
           </div>
         </div>
+        <!-- Historial de asistencia -->
+        <div class="card" id="cardMiAsistencia">
+          <div class="card-title">
+            <iconify-icon icon="lucide:clipboard-check"></iconify-icon>
+            Mi asistencia
+          </div>
+          <div id="asisHistorial"><div class="empty-state"><iconify-icon icon="lucide:loader-2"></iconify-icon><p>Cargando…</p></div></div>
+        </div>
       </main>
+    </div>
+
+    <!-- Registrar asistencia con el código del salón -->
+    <div class="modal-overlay" id="modalRegistrarAsistencia">
+      <div class="modal-panel modal-sm">
+        <div class="modal-header">
+          <div>
+            <h2>Registrar asistencia</h2>
+            <p id="regAsisClase">—</p>
+          </div>
+          <button class="modal-close" type="button" id="btnCerrarRegAsis" aria-label="Cerrar"><iconify-icon icon="lucide:x"></iconify-icon></button>
+        </div>
+        <div class="modal-body">
+          <div class="form-group">
+            <label for="inpCodigoAsis">Código que está en pantalla</label>
+            <input id="inpCodigoAsis" class="asis-codigo-input" inputmode="numeric" autocomplete="one-time-code" maxlength="7" placeholder="000 000" />
+            <small>Cambia cada 30 segundos. También puedes escanear el QR con la cámara.</small>
+          </div>
+          <p class="error-msg" id="regAsisError" hidden></p>
+        </div>
+        <div class="modal-footer">
+          <button class="btn btn-outline" type="button" id="btnCancelarRegAsis">Cancelar</button>
+          <button class="btn btn-primary" type="button" id="btnEnviarRegAsis"><iconify-icon icon="lucide:check"></iconify-icon> Registrar</button>
+        </div>
+      </div>
     </div>
 
     <script src="../../shared/js/config.js"></script>
     <script src="../../shared/js/sidebar.js"></script>
     <script src="../../alumno/js/portalAlumno.js"></script>
+    <script src="../../alumno/js/asistencia_alumno.js"></script>
     <script src="../../shared/js/notificaciones.js"></script>
     <script>
       document.addEventListener("DOMContentLoaded", () => {
