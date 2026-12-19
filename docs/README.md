@@ -1,406 +1,285 @@
 # Sistema RCA — Registro y Cálculo de Resultados Académicos
 
-> **Sistema integral de gestión académica** para instituciones educativas que permite registrar, calcular y validar resultados académicos de manera estructurada, segura y confiable.
+> Sistema de gestión académica para planteles del TecNM: los maestros capturan sus actividades por unidad, RCA calcula las calificaciones con las reglas del lineamiento de evaluación y los alumnos consultan sus resultados y registran su asistencia.
 
 [![Estado](https://img.shields.io/badge/estado-activo-brightgreen)]()
-[![Node.js](https://img.shields.io/badge/Node.js-≥14-green)]()
-[![MySQL](https://img.shields.io/badge/MySQL-≥5.7-blue)]()
-[![Licencia](https://img.shields.io/badge/licencia-MIT-orange)]()
+[![Node.js](https://img.shields.io/badge/Node.js-≥18-green)]()
+[![MySQL](https://img.shields.io/badge/MySQL-≥8.0-blue)]()
+[![Licencia](https://img.shields.io/badge/licencia-todos%20los%20derechos%20reservados-red)](../LICENSE)
+
+En uso en el **Instituto Tecnológico de Veracruz**. Sitio: <https://rca.elprofecoss.tech/>
 
 ---
 
-## 📋 Descripción
+## Descripción
 
-Sistema RCA es una solución informática diseñada para **automatizar y validar el proceso de evaluación académica** en instituciones educativas, particularmente adaptado a las normas del TecNM (Tecnológico Nacional de México).
+RCA automatiza y valida el proceso de evaluación académica. Cada rol tiene su propio portal:
 
-El sistema permite:
-- ✅ Registrar alumnos, maestros, materias y grupos
-- ✅ Definir estructuras de evaluación flexibles por grupo
-- ✅ Asignar actividades evaluables con ponderaciones validadas
-- ✅ Calcular automáticamente promedios ponderados y calificaciones finales
-- ✅ Aplicar puntos adicionales (bonus) de forma controlada
-- ✅ Generar reportes y estadísticas académicas
-- ✅ Exportar/importar datos en CSV
+- **Administración:** catálogos del plantel, periodos, grupos con horario, inscripciones y cuentas.
+- **Maestros:** configuración de actividades por unidad, captura de calificaciones, bonus, reportes y Calendario con pase de lista.
+- **Alumnos:** consulta de calificaciones por materia y unidad, registro de asistencia y su historial.
+
+### Qué incluye
+
+- Registro de alumnos, maestros, carreras, materias, periodos y grupos.
+- Estructura de evaluación por grupo: actividades con ponderaciones que deben sumar 100 %.
+- Cálculo automático de promedios por unidad, calificación final y puntos extra con tope.
+- **Calendario y pase de lista:** asistencia por clase, manual o con un código QR que cambia cada 30 segundos.
+- **Entrar con NODO:** inicio de sesión con la cuenta de NODO y alta automática de alumnos.
+- Modificación de la calificación final con justificación obligatoria, que queda registrada.
+- Reportes y estadísticas, con exportación a CSV.
+- Importación masiva desde CSV de los catálogos de inicio de periodo.
 
 ---
 
-## 🏗️ Arquitectura
+## Arquitectura
 
 ```
-Sistema RCA/
-├── backend/                    # Node.js + Express
+Sistema_RCA/
+├── backend/                      # Node.js + Express (sirve también el frontend)
+│   ├── server.js                 # Servidor, seguridad (helmet, CORS, límites) y rutas
+│   ├── package.json
+│   ├── .env.example              # Plantilla de variables de entorno
 │   ├── src/
-│   │   ├── routes/            # API endpoints
-│   │   ├── services/          # Lógica de negocio
-│   │   ├── middleware/        # Autenticación
-│   │   └── db.js              # Conexión MySQL
-│   ├── server.js              # Servidor principal
-│   └── package.json
+│   │   ├── db.js                 # Conexión MySQL
+│   │   ├── middleware/auth.js    # Verificación de JWT y de roles
+│   │   ├── services/             # calculo.js (reglas de cálculo), nodo.js (integración con NODO)
+│   │   └── routes/               # API: admin/, maestro/, shared/ y nodo.js
+│   └── frontend/                 # HTML + CSS + JavaScript sin framework
+│       ├── landing/              # Página pública
+│       ├── admin/  maestro/  alumno/   # Páginas y scripts de cada portal
+│       └── shared/               # Login, Calendario, reportes, estilos (rca.css, rca-app.css), iconos y sidebar
 │
-├── frontend/                   # HTML + CSS + JavaScript
-│   ├── admin/                 # Panel de administración
-│   ├── maestro/               # Portal de maestros
-│   ├── alumno/                # Portal de alumnos
-│   ├── shared/                # Componentes compartidos
-│   └── css/                   # Estilos globales
+├── database/
+│   ├── rca_sistema_v16.sql       # Esquema base
+│   └── migraciones/              # Cambios posteriores, en orden: v17 (calendario), v18 (NODO)
 │
-└── database/                   # Scripts SQL
-    └── rca_sistema_v10.sql    # Schema
+└── docs/
+    └── README.md
 ```
 
-### Stack Tecnológico
+### Stack
 
-**Backend:**
-- Node.js + Express.js
-- MySQL 5.7+
-- JWT (autenticación)
-- bcrypt (contraseñas)
+**Backend:** Node.js, Express 5, MySQL (`mysql2`), JWT, `bcrypt`, `helmet`, `express-rate-limit`.
 
-**Frontend:**
-- HTML5 / CSS3 / Vanilla JavaScript
-- Iconify (iconos)
-- Responsive design
+**Frontend:** HTML5, CSS3 y JavaScript sin framework. Un solo sistema de diseño (`shared/css/rca.css` y `rca-app.css`), con modo claro y oscuro, y iconos propios.
 
 ---
 
-## 🚀 Instalación
+## Instalación local
 
 ### Requisitos
-- Node.js v14+
-- MySQL 5.7+
-- npm o yarn
 
-### Pasos
+- Node.js 18 o superior
+- MySQL 8.0 o superior (la migración v17 usa funciones de ventana)
 
-#### 1. Clonar el repositorio
+### 1. Clonar
+
 ```bash
-git clone https://github.com/tu-usuario/Sistema_RCA.git
+git clone https://github.com/Alvqrez/Sistema_RCA.git
 cd Sistema_RCA
 ```
 
-#### 2. Configurar Base de Datos
+### 2. Crear la base de datos
+
+El esquema no crea la base: créala primero, importa el esquema y aplica las migraciones **en orden**.
+
 ```bash
-mysql -u root -p < database/rca_sistema_v10.sql
+mysql -u root -p -e "CREATE DATABASE rca_sistema CHARACTER SET utf8mb4 COLLATE utf8mb4_spanish_ci"
+mysql -u root -p rca_sistema < database/rca_sistema_v16.sql
+mysql -u root -p rca_sistema < database/migraciones/v17_calendario_asistencia.sql
+mysql -u root -p rca_sistema < database/migraciones/v18_nodo.sql
 ```
 
-#### 3. Configurar Backend
+Cada migración se ejecuta **una sola vez** por base de datos. En producción, córrela antes de subir el código que la usa.
+
+### 3. Configurar el backend
+
 ```bash
 cd backend
 npm install
+cp .env.example .env     # en Windows: copy .env.example .env
+```
 
-# Crear archivo .env
-cat > .env << EOF
-DB_HOST=localhost
-DB_USER=root
-DB_PASSWORD=tu_password
-DB_NAME=rca_sistema
-JWT_SECRET=tu_secret_key
-PORT=3000
-EOF
+Edita `.env` con tus datos (ver [Variables de entorno](#variables-de-entorno)) y arranca:
 
+```bash
 npm start
 ```
 
-#### 4. Configurar Frontend
-```bash
-# Editar API_URL en frontend/shared/js/sidebar.js si es necesario
-# Por defecto: http://localhost:3000
-```
+### 4. Crear la primera cuenta de administrador
 
-#### 5. Acceder
-- **Admin:** http://localhost:3000/frontend/shared/pages/login.html
-- **Credenciales iniciales:** Ver base de datos (seed.js)
+El esquema no trae usuarios. Crea el primer administrador insertando una fila en `administrador` y otra en `usuario` (`rol = 'administrador'`, `id_referencia` = su RFC y `pwd` con la contraseña cifrada con bcrypt). Después, desde su sesión, da de alta al resto de las cuentas o impórtalas desde CSV.
 
----
+### 5. Entrar
 
-## 📖 Características Principales
+Con el backend en marcha, abre <http://localhost:3000/> (landing) o <http://localhost:3000/login> (acceso al sistema).
 
-### 1. **Gestión de Usuarios**
-- Tres roles: Administrador, Maestro, Alumno
-- Autenticación segura con JWT
-- Control de acceso basado en roles
-
-### 2. **Estructura Académica**
-- Carreras, materias y grupos
-- Periodos escolares
-- Inscripción de alumnos por grupo
-
-### 3. **Evaluación Académica**
-- Unidades por materia
-- Actividades evaluables por unidad y grupo
-- **Ponderaciones validadas** (suma = 100%)
-- Resultados individuales por alumno
-
-### 4. **Cálculo de Calificaciones**
-- Promedio ponderado por unidad
-- Promedio final por materia
-- Bonus (puntos adicionales) por unidad o materia
-- **Redondeo TecNM** (fracción ≥ 0.5 sube)
-- Límite máximo (100) validado
-
-### 5. **Reportes y Exportación**
-- Visualización de resultados
-- Exportación a CSV
-- Importación masiva de datos
+El frontend decide solo a qué API apuntar ([config.js](../backend/frontend/shared/js/config.js)): en local usa el mismo servidor y nunca toca la base de producción.
 
 ---
 
-## 🔐 Seguridad
+## Variables de entorno
 
-- ✅ Contraseñas hasheadas con bcrypt
-- ✅ Tokens JWT con expiración
-- ✅ Validación de permisos por rol
-- ✅ Prevención de SQL injection
-- ✅ CORS configurado
-- ✅ Validación de integridad de datos
+Plantilla completa en [backend/.env.example](../backend/.env.example). El archivo `.env` real **no se sube al repositorio**.
 
----
-
-## 📊 Casos de Uso
-
-### Administrador
-- Crear y gestionar carreras, materias, grupos
-- Definir periodos escolares
-- Registrar maestros y alumnos
-- Inscribir alumnos a grupos
-- Crear unidades académicas
-- Exportar/importar datos
-
-### Maestro
-- Configurar estructura de evaluación
-- Definir actividades por grupo
-- Registrar calificaciones
-- Asignar bonus
-- Generar reportes de grupo
-- Ver estadísticas
-
-### Alumno
-- Ver sus calificaciones
-- Consultar resultados por materia
-- Revisar detalles de evaluación
-- Cambiar contraseña
+| Variable | Obligatoria | Para qué sirve |
+|---|---|---|
+| `DB_HOST`, `DB_USER`, `DB_PASSWORD`, `DB_NAME` | Sí | Conexión a MySQL |
+| `PORT` | No | Puerto del servidor (3000 por defecto) |
+| `JWT_SECRET` | Sí | Firma de las sesiones. Sin él, el servidor no arranca |
+| `CORS_ORIGIN` | No | Orígenes permitidos, separados por coma. Sin ella se aceptan solo los locales (3000, 5500, 5173) |
+| `NODO_API_URL`, `NODO_APP_URL`, `NODO_CLIENT_ID`, `NODO_CLIENT_SECRET`, `NODO_REDIRECT_URI` | Solo con NODO | Conexión con NODO (ver abajo) |
+| `NODO_SYNC_MINUTOS` | No | Cada cuántos minutos se buscan alumnos nuevos en NODO (`0` = solo con «Sincronizar ahora») |
 
 ---
 
-## 🎯 Reglas Académicas Implementadas
+## Funciones principales
 
-### Validaciones
-- ✅ Suma de ponderaciones por unidad = **100%**
-- ✅ Alumno solo puede estar en **1 grupo** de la misma materia en el mismo periodo
-- ✅ Calificaciones en rango **0-100**
-- ✅ Bonus no puede exceder 100 (validado)
-- ✅ Maestro solo puede asignar actividades en sus grupos
-- ✅ Alumno solo recibe calificaciones si está inscrito
+### Evaluación y cálculo
 
-### Cálculos
-- Promedio ponderado: `Σ(Calificación × Peso%)`
-- Calificación final: `Promedio de todas las unidades`
-- Con bonus: `Calificación + Bonus` (máx 100)
-- Aprobatorio: ≥ 70
+- Unidades por materia y actividades evaluables por unidad y grupo.
+- Las ponderaciones de cada unidad deben sumar **100 %** antes de calcular.
+- Una actividad no presentada (**NP**) vale 0.
+- Los puntos extra suben la unidad con un tope de **100**.
+- La calificación final es el **promedio de todas las unidades**.
+- El redondeo del TecNM se aplica **solo al final**: desde .5 sube al entero siguiente.
+- Aprobatoria: **70**.
 
----
+### Calendario y pase de lista
 
-## 📁 Estructura de Carpetas
+- Cada grupo tiene un nombre como `4J4-A`: la clave de la materia más una letra automática por materia y periodo.
+- La administración captura el horario del grupo (días y hora); el Calendario genera las clases del periodo.
+- El maestro abre la clase, pone el tema, la liga a una unidad y pasa lista a mano o proyecta el **QR con un código de 6 dígitos que cambia cada 30 segundos**.
+- El alumno registra su asistencia en RCA con ese código. Al terminar la clase, quien no se registró queda en **Falta**.
+- Estados: Presente, Falta o Justificada. La justificada cuenta como asistencia.
+- El porcentaje de asistencia (asistencias entre pases de lista) llena la actividad **Asistencia** de la captura. El maestro puede corregirlo.
+- El límite de faltas solo avisa al maestro. El alumno consulta su historial clase por clase.
 
-### Backend Routes
-```
-backend/src/routes/
-├── admin/
-│   ├── admin.js          # Usuarios, password
-│   ├── alumnos.js        # CRUD alumnos
-│   ├── maestros.js       # CRUD maestros
-│   ├── carreras.js       # CRUD carreras
-│   ├── periodos.js       # CRUD periodos
-│   ├── materias.js       # CRUD materias
-│   ├── grupos.js         # CRUD grupos
-│   └── inscripciones.js  # Inscripciones
-│
-├── maestro/
-│   ├── actividades.js      # Configurar actividades
-│   ├── calificaciones.js   # Registrar calificaciones
-│   ├── resultado_actividad.js  # Resultados
-│   └── bonus.js            # Asignar bonus
-│
-└── shared/
-    └── login.js            # Autenticación
-```
+### Entrar con NODO
 
-### Frontend Structure
-```
-frontend/
-├── admin/pages/
-│   ├── admin.html
-│   ├── alumnos.html
-│   ├── maestros.html
-│   ├── materias.html
-│   ├── grupos.html
-│   ├── inscripcion.html
-│   ├── periodos.html
-│   ├── carreras.html
-│   ├── actividadesAdmin.html
-│   ├── unidades.html
-│   └── utilerias.html
-│
-├── maestro/pages/
-│   ├── gruposMaestro.html
-│   ├── configurar_actividades.html
-│   ├── captura_calificaciones.html
-│   └── utilerias_maestro.html
-│
-├── alumno/pages/
-│   ├── portalAlumno.html
-│   └── utilerias_alumno.html
-│
-└── shared/pages/
-    ├── login.html
-    ├── reportes.html
-    └── estadisticas.html
-```
+- Botón «Entrar con NODO» en el login (flujo OAuth con PKCE).
+- Alta automática de alumnos desde NODO; las cuentas que no se pueden dar de alta solas quedan como pendientes para que la administración las apruebe o las descarte.
+- Panel de la conexión en el portal de administración, con «Sincronizar ahora».
+- Es opcional: sin las variables `NODO_*`, RCA funciona con su login normal.
+
+### Reportes
+
+- Aprobación por grupo, materia y maestro, con exportación a CSV.
+- Estadísticas del periodo.
 
 ---
 
-## 🔧 Configuración Avanzada
+## Roles y permisos
 
-### Variables de Entorno (.env)
-```bash
-# Base de datos
-DB_HOST=localhost
-DB_USER=root
-DB_PASSWORD=secure_password
-DB_NAME=rca_sistema
+| Rol | Puede |
+|---|---|
+| **Administrador** | Gestionar carreras, materias, periodos, maestros, alumnos, grupos (con horario) e inscripciones; importar catálogos en CSV; desactivar cuentas; ver todo el Calendario; administrar la conexión con NODO |
+| **Maestro** | Configurar actividades y ponderaciones de **sus** grupos; capturar calificaciones; asignar bonus; llevar el Calendario y el pase de lista; modificar la final de sus alumnos con justificación; generar reportes de sus grupos |
+| **Alumno** | Ver sus calificaciones y su asistencia; registrar su asistencia con el código; cambiar su contraseña |
 
-# JWT
-JWT_SECRET=your_super_secret_jwt_key
-
-# Server
-PORT=3000
-NODE_ENV=development
-```
-
-### Configuración de CORS
-En `backend/server.js`:
-```javascript
-app.use(cors({
-  origin: "http://localhost:3000",
-  credentials: true
-}));
-```
+Los permisos se validan **en el servidor** en cada petición; ocultar un botón en pantalla no protege una ruta.
 
 ---
 
-## 📝 API Endpoints
+## Reglas de integridad
 
-### Autenticación
-```
-POST   /api/login                    # Iniciar sesión
-POST   /api/logout                   # Cerrar sesión
-PUT    /api/admin/mi-password        # Cambiar contraseña
-```
-
-### Alumnos (Admin)
-```
-GET    /api/alumnos                  # Listar todos
-POST   /api/alumnos                  # Crear alumno
-GET    /api/alumnos/:no_control      # Obtener uno
-PUT    /api/alumnos/:no_control      # Actualizar
-DELETE /api/alumnos/:no_control      # Eliminar
-```
-
-### Inscripciones
-```
-GET    /api/inscripciones            # Listar todas
-POST   /api/inscripciones            # Crear
-POST   /api/inscripciones/bulk       # Inscripción masiva
-GET    /api/inscripciones/grupo/:id  # Por grupo
-PUT    /api/inscripciones/:no_control/:id_grupo/estatus  # Cambiar estado
-DELETE /api/inscripciones/:no_control/:id_grupo         # Eliminar
-```
-
-### Calificaciones (Maestro)
-```
-POST   /api/calificaciones           # Registrar calificación
-GET    /api/calificaciones/grupo/:id # Por grupo
-PUT    /api/calificaciones/:id       # Actualizar
-```
+- Suma de ponderaciones por unidad = 100 %.
+- Un alumno solo puede estar en **un grupo** de la misma materia en el mismo periodo.
+- Calificaciones en el rango 0–100.
+- El maestro solo opera sobre sus propios grupos.
+- El alumno solo recibe calificaciones (y puede registrar asistencia) si está inscrito en el grupo.
+- Cambiar una calificación final exige una justificación de hasta 500 caracteres.
 
 ---
 
-## 🐛 Solución de Problemas
+## Seguridad
 
-### "Failed to load resource: 400 (Bad Request)"
-**Causa:** Error en formato de datos enviado a API  
-**Solución:** Verificar estructura de JSON en las peticiones
-
-### "Token expirado"
-**Causa:** JWT token vencido  
-**Solución:** Reiniciar sesión
-
-### Errores de conexión MySQL
-**Causa:** Credenciales incorrectas o MySQL no corriendo  
-**Solución:** 
-```bash
-mysql -u root -p  # Verificar acceso
-systemctl start mysql  # En Linux
-```
-
-### "CORS error"
-**Causa:** Frontend en puerto diferente al backend  
-**Solución:** Actualizar `origin` en CORS config o `API_URL` en frontend
+- Contraseñas cifradas con **bcrypt**.
+- Sesión con **JWT de 8 horas**, que se borra al cerrar la pestaña.
+- Límite de **5 intentos por minuto** en el login y límites en el cambio de contraseña y en la API.
+- Cabeceras de seguridad con `helmet` (CSP) y CORS con lista explícita de orígenes.
+- Consultas parametrizadas contra inyección SQL.
+- Código de asistencia firmado con un secreto por clase, de vida corta.
+- Acceso por NODO con PKCE; el pase de un solo uso nunca viaja en la URL de los registros.
+- Cuentas desactivables sin perder su historial.
 
 ---
 
-## 📋 Checklist de Implementación
+## API
 
-- [x] Base de datos con todas las entidades
-- [x] Autenticación y autorización
-- [x] CRUD para entidades principales
-- [x] Cálculo de calificaciones
-- [x] Validaciones de integridad
-- [x] Exportación/importación CSV
-- [x] Portal de maestros
-- [x] Portal de alumnos
-- [x] Reportes básicos
-- [x] Sistema de bonus
+Todas las rutas `/api/*` piden `Authorization: Bearer <token>`, salvo el login. Cada ruta valida el rol.
 
----
-
-## 🤝 Contribuir
-
-Las contribuciones son bienvenidas. Para cambios importantes:
-
-1. Fork el proyecto
-2. Crea una rama (`git checkout -b feature/AmazingFeature`)
-3. Commit cambios (`git commit -m 'Add some AmazingFeature'`)
-4. Push a la rama (`git push origin feature/AmazingFeature`)
-5. Abre un Pull Request
+| Prefijo | Quién | Para qué |
+|---|---|---|
+| `POST /login` | Público | Iniciar sesión |
+| `/api/alumnos`, `/api/maestros`, `/api/carreras`, `/api/materias`, `/api/periodos`, `/api/inscripciones` | Admin | Catálogos y matrícula |
+| `/api/admin` | Admin | Cuentas y contraseña |
+| `/api/grupos` | Admin / maestro | Grupos, letra, horario y límite de faltas |
+| `/api/actividades`, `/api/config-evaluacion`, `/api/unidades`, `/api/tipo-actividades`, `/api/materia-actividades` | Maestro | Estructura de evaluación |
+| `/api/calificaciones`, `/api/resultado-actividad`, `/api/bonus` | Maestro | Captura y bonus |
+| `/api/modificacion-final` | Admin / maestro | Cambio de finales con justificación |
+| `/api/reportes` | Todos los roles | Reportes y estadísticas, limitados a lo que cada rol puede ver |
+| `/api/asistencia/calendario`, `/clase`, `/resumen`, `/importar` | Admin / maestro | Calendario, pase de lista y resumen |
+| `/api/asistencia/registrar`, `/alumno/hoy`, `/alumno/historial` | Alumno | Registro de asistencia e historial |
+| `/auth/nodo`, `/auth/nodo/callback`, `/auth/nodo/canjear` | Público | Entrar con NODO |
+| `/api/nodo/*` | Admin | Estado, sincronización y pendientes de NODO |
 
 ---
 
-## 📄 Licencia
+## Solución de problemas
 
-Este proyecto está bajo licencia MIT. Ver `LICENSE` para detalles.
+**El servidor no arranca: «JWT_SECRET no está definido»**
+Falta `JWT_SECRET` en `backend/.env`.
+
+**Error 400 o «CORS rechazado para el origen»**
+Abre la página desde `http://localhost:3000`, o agrega tu origen a `CORS_ORIGIN` (por ejemplo `http://localhost:3000`).
+
+**«Demasiadas solicitudes» al iniciar sesión**
+El login permite 5 intentos por minuto. Espera un minuto.
+
+**La sesión se cierra sola**
+La sesión dura 8 horas y se borra al cerrar la pestaña. Vuelve a entrar.
+
+**Errores de conexión a MySQL**
+Revisa las credenciales de `.env` y que MySQL esté corriendo.
+
+**Error en `grupos` o en el Calendario tras actualizar**
+Falta aplicar las migraciones `v17` (y `v18` para NODO) en la base de datos.
 
 ---
 
+## Estado del proyecto
 
-## 📞 Soporte
-
-Para reportar bugs o solicitar features, abre un [Issue](https://github.com/tu-usuario/Sistema_RCA/issues).
+- [x] Esquema de base de datos y migraciones
+- [x] Autenticación por roles
+- [x] Catálogos, grupos con horario e inscripciones
+- [x] Captura y cálculo de calificaciones, bonus y redondeo TecNM
+- [x] Modificación de finales con justificación
+- [x] Reportes y estadísticas con exportación a CSV
+- [x] Importación masiva desde CSV
+- [x] Portales de administración, maestro y alumno
+- [x] Calendario y pase de lista con QR
+- [x] Entrar con NODO y alta automática de alumnos
+- [x] Rediseño de la interfaz y landing pública
 
 ---
 
-## 🎓 Documentación
+## Contribuir
 
-- [Documento de Análisis](./docs/Investigación__Sistema_RCA.pdf)
-- [Modelo de Datos](./database/rca_sistema_v10.sql)
-- [Guía de Uso Admin](./docs/guia-admin.md)
-- [Guía de Uso Maestro](./docs/guia-maestro.md)
+El código es de uso reservado, así que por ahora no se reciben Pull Requests. Para reportar un error o proponer una mejora, abre un [Issue](https://github.com/Alvqrez/Sistema_RCA/issues).
+
+---
+
+## Licencia
+
+Copyright © 2026 Leonardo Alvarez Díaz. **Todos los derechos reservados.** Ver [LICENSE](../LICENSE).
+
+Que el código sea visible en GitHub no concede permiso de uso, copia, modificación ni distribución sin autorización por escrito del autor.
 
 ---
 
 <div align="center">
-
-**Hecho con muchas ideas y café por el equipo de desarrollo**
 
 Instituto Tecnológico de Veracruz — 2026
 

@@ -8,8 +8,8 @@
     "start": "node server.js"
   },
   "keywords": [],
-  "author": "",
-  "license": "ISC",
+  "author": "Leonardo Alvarez Díaz",
+  "license": "UNLICENSED",
   "type": "commonjs",
   "dependencies": {
     "bcrypt": "^6.0.0",
