@@ -118,7 +118,7 @@
           {
             href: "../../shared/pages/reportes.html",
             texto: "Reportes",
-            icono: "lucide:clipboard-list",
+            icono: "lucide:file-spreadsheet",
           },
         ],
       },
@@ -157,7 +157,7 @@
           {
             href: "../../admin/pages/maestros.html",
             texto: "Maestros",
-            icono: "lucide:graduation-cap",
+            icono: "lucide:presentation",
           },
           {
             href: "../../admin/pages/alumnos.html",
@@ -193,7 +193,7 @@
           {
             href: "../../shared/pages/reportes.html",
             texto: "Reportes",
-            icono: "lucide:bar-chart-2",
+            icono: "lucide:file-spreadsheet",
           },
           {
             href: "../../shared/pages/estadisticas.html",
@@ -227,7 +227,7 @@
     href ? href.split("/").pop().split("?")[0].split("#")[0] : "";
   let tituloActual = "";
 
-  // Un enlace del menú (los grupos se muestran abiertos, con su título)
+  // Un enlace del menú
   function itemNav(link) {
     const activo = getFilename(link.href) === paginaActual;
     if (activo) tituloActual = link.texto;
@@ -235,12 +235,19 @@
       <iconify-icon icon="${link.icono}"></iconify-icon><span>${link.texto}</span>
     </a>`;
   }
-  function buildLink(link) {
+  // Los grupos son desplegables: al cargar solo se abre el de la página actual
+  function buildLink(link, i) {
     if (link.separador) {
       return `<p class="sb-titulo">${link.separador}</p>`;
     }
     if (link.hijos) {
-      return `<div class="sb-grupo"><p class="sb-titulo">${link.texto}</p>${link.hijos.map(itemNav).join("")}</div>`;
+      const actual = link.hijos.some((h) => getFilename(h.href) === paginaActual);
+      return `<div class="sb-grupo ${actual ? "con-actual abierto" : ""}">
+        <button type="button" class="sb-item sb-desplegar" title="${link.texto}" aria-expanded="${actual}" aria-controls="sbGrupo${i}">
+          <iconify-icon icon="${link.icono}"></iconify-icon><span>${link.texto}</span><iconify-icon class="sb-flecha" icon="lucide:chevron-down"></iconify-icon>
+        </button>
+        <div class="sb-hijos" id="sbGrupo${i}"><div>${link.hijos.map(itemNav).join("")}</div></div>
+      </div>`;
     }
     return `<div class="sb-grupo">${itemNav(link)}</div>`;
   }
@@ -298,6 +305,19 @@
       </button>
     </div>
   `;
+
+  // Desplegar un grupo cierra el que estuviera abierto
+  const grupos = [...aside.querySelectorAll(".sb-desplegar")];
+  grupos.forEach((btn) =>
+    btn.addEventListener("click", () => {
+      const abrir = btn.getAttribute("aria-expanded") !== "true";
+      grupos.forEach((b) => {
+        const abierto = b === btn && abrir;
+        b.setAttribute("aria-expanded", String(abierto));
+        b.parentElement.classList.toggle("abierto", abierto);
+      });
+    }),
+  );
 
   // Barra superior y fondo del menú en tablet y celular
   const movil = document.createElement("header");
