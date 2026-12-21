@@ -197,6 +197,7 @@ Los permisos se validan **en el servidor** en cada petición; ocultar un botón 
 
 - Contraseñas cifradas con **bcrypt**.
 - Sesión con **JWT de 8 horas**, que se borra al cerrar la pestaña.
+- **«Mantener sesión iniciada»** (opcional): una cookie `HttpOnly` recuerda el equipo 7 días desde la última entrada. Deja de valer al cerrar sesión, cambiar la contraseña o desactivar la cuenta.
 - Límite de **5 intentos por minuto** en el login y límites en el cambio de contraseña y en la API.
 - Cabeceras de seguridad con `helmet` (CSP) y CORS con lista explícita de orígenes.
 - Consultas parametrizadas contra inyección SQL.
@@ -213,6 +214,7 @@ Todas las rutas `/api/*` piden `Authorization: Bearer <token>`, salvo el login. 
 | Prefijo | Quién | Para qué |
 |---|---|---|
 | `POST /login` | Público | Iniciar sesión |
+| `POST /sesion/recordar`, `/sesion/renovar`, `/sesion/olvidar` | Con sesión / cookie | Mantener la sesión iniciada en el equipo |
 | `/api/alumnos`, `/api/maestros`, `/api/carreras`, `/api/materias`, `/api/periodos`, `/api/inscripciones` | Admin | Catálogos y matrícula |
 | `/api/admin` | Admin | Cuentas y contraseña |
 | `/api/grupos` | Admin / maestro | Grupos, letra, horario y límite de faltas |
@@ -239,7 +241,7 @@ Abre la página desde `http://localhost:3000`, o agrega tu origen a `CORS_ORIGIN
 El login permite 5 intentos por minuto. Espera un minuto.
 
 **La sesión se cierra sola**
-La sesión dura 8 horas y se borra al cerrar la pestaña. Vuelve a entrar.
+La sesión dura 8 horas y se borra al cerrar la pestaña. Marca «Mantener sesión iniciada» en el login para que RCA la recuerde 7 días en tu equipo.
 
 **Errores de conexión a MySQL**
 Revisa las credenciales de `.env` y que MySQL esté corriendo.

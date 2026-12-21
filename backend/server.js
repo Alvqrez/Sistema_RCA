@@ -300,6 +300,9 @@ app.use(
 // NODO: «Entrar con NODO» y alta automática de alumnos (src/routes/nodo.js)
 require("./src/routes/nodo")(app);
 
+// «Mantener sesión iniciada» (src/routes/sesion.js)
+app.use("/sesion", require("./src/routes/sesion"));
+
 // ── NOTIFICACIONES ──
 app.get("/api/notificaciones", verificarToken, (req, res) => {
   res.json([]);

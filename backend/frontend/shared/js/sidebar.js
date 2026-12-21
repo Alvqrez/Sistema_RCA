@@ -387,6 +387,9 @@ function soloPermitido(...roles) {
 }
 
 function cerrarSesion() {
+  // Si la sesión estaba recordada en este equipo, también se borra su cookie
+  if (localStorage.getItem("recordar"))
+    fetch(`${API_URL}/sesion/olvidar`, { method: "POST", credentials: "include", keepalive: true }).catch(() => {});
   // A-1: limpiar sessionStorage (donde vive el token gracias al shim)
   sessionStorage.clear();
   // Conservar preferencia de tema del localStorage

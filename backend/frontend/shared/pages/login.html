@@ -97,6 +97,10 @@
               <i data-ico="alerta"></i>
               <div><span id="errorTexto"></span></div>
             </div>
+            <label class="check">
+              <input type="checkbox" id="recordar" aria-describedby="ayudaRecordar" />
+              <span>Mantener sesión iniciada<span class="campo-ayuda" id="ayudaRecordar" style="display: block">Por 7 días. No la marques en un equipo compartido.</span></span>
+            </label>
             <button type="submit" class="btn btn-primary btn-block btn-submit" id="btnSubmit">
               <span>Iniciar sesión</span><span class="btn-ico"><i data-ico="entrar"></i></span>
             </button>
@@ -204,6 +208,7 @@
       const ico = (n) => window.RCAIconos.icono(n);
       const HTML_ENTRAR = `<span>Iniciar sesión</span><span class="btn-ico">${ico("entrar")}</span>`;
       const HTML_VERIFICANDO = `<span>Verificando…</span><span class="btn-ico"><span class="spinner" aria-hidden="true"></span></span>`;
+      const HTML_RECUPERANDO = `<span>Abriendo tu sesión…</span><span class="btn-ico"><span class="spinner" aria-hidden="true"></span></span>`;
       const HTML_GUARDAR = `<span>Guardar y continuar</span><span class="btn-ico">${ico("check")}</span>`;
       const HTML_GUARDANDO = `<span>Guardando…</span><span class="btn-ico"><span class="spinner" aria-hidden="true"></span></span>`;
 
@@ -300,7 +305,27 @@
         }
       }
 
-      function guardarSesionYRedirigir(token, rol, nombre) {
+      // «Mantener sesión iniciada»: la cookie la pone y la lee solo el servidor;
+      // aquí queda una marca para saber que este equipo tiene una sesión recordada.
+      async function recordarEquipo(token) {
+        const quiere = document.getElementById("recordar").checked;
+        if (!quiere && !localStorage.getItem("recordar")) return;
+        localStorage.removeItem("recordar");
+        try {
+          const res = await fetch(`${API_URL}/sesion/${quiere ? "recordar" : "olvidar"}`, {
+            method: "POST",
+            credentials: "include",
+            headers: quiere ? { Authorization: `Bearer ${token}` } : {},
+            signal: AbortSignal.timeout(5000),
+          });
+          if (quiere && res.ok) localStorage.setItem("recordar", "1");
+        } catch {
+          // Sin conexión: se entra igual, solo que este equipo no recuerda la sesión
+        }
+      }
+
+      async function guardarSesionYRedirigir(token, rol, nombre, renovada = false) {
+        if (!renovada) await recordarEquipo(token);
         // A-1: el token se guarda en localStorage pero el shim del sidebar
         //      lo moverá a sessionStorage en la siguiente página.
         localStorage.setItem("token", token);
@@ -315,8 +340,9 @@
           }[rol] || "../../shared/pages/login.html";
 
         setTimeout(() => {
-          window.location.href = destino;
-        }, 500);
+          if (renovada) window.location.replace(destino);
+          else window.location.href = destino;
+        }, renovada ? 0 : 500);
       }
 
       // ── A-3: Cambio de contraseña en primer acceso ──────────────────────
@@ -445,9 +471,49 @@
           guardarSesionYRedirigir(_tokenTemporal, _rolTemporal, _nombreTemporal),
         );
       }
+      // La casilla se conserva mientras la persona va a NODO y regresa
+      document.getElementById("btnNodo").addEventListener("click", () => {
+        if (document.getElementById("recordar").checked) sessionStorage.setItem("recordar_nodo", "1");
+        else sessionStorage.removeItem("recordar_nodo");
+      });
+
+      // ── Sesión recordada: entra sin pedir la contraseña ──────────────────
+      async function abrirSesionRecordada() {
+        if (!localStorage.getItem("recordar")) return;
+        // Si acaba de renovarse y la app lo regresó aquí, no insistir (evita un ciclo)
+        if (Date.now() - Number(sessionStorage.getItem("renovada") || 0) < 10000) return;
+        const form = document.getElementById("loginForm");
+        const btn = document.getElementById("btnSubmit");
+        form.inert = true;
+        btn.classList.add("loading");
+        btn.innerHTML = HTML_RECUPERANDO;
+        try {
+          const res = await fetch(`${API_URL}/sesion/renovar`, {
+            method: "POST",
+            credentials: "include",
+            signal: AbortSignal.timeout(8000),
+          });
+          const data = await res.json();
+          if (data.success) {
+            sessionStorage.setItem("renovada", String(Date.now()));
+            guardarSesionYRedirigir(data.token, data.rol, data.nombre, true);
+            return;
+          }
+          if (res.status === 401) localStorage.removeItem("recordar");
+          mostrarError(data.message || "No se pudo abrir tu sesión. Vuelve a entrar.");
+        } catch {
+          mostrarError("No se pudo conectar con el servidor. Inténtalo de nuevo.");
+        }
+        form.inert = false;
+        btn.classList.remove("loading");
+        btn.innerHTML = HTML_ENTRAR;
+      }
+
       (async function regresoDeNodo() {
         const h = new URLSearchParams(location.hash.slice(1));
-        if (!h.has("nodo") && !h.has("nodo_error")) return;
+        if (!h.has("nodo") && !h.has("nodo_error")) return abrirSesionRecordada();
+        document.getElementById("recordar").checked = sessionStorage.getItem("recordar_nodo") === "1";
+        sessionStorage.removeItem("recordar_nodo");
         history.replaceState(null, "", location.pathname + location.search);
         if (h.has("nodo_error")) {
           mostrarError(ERRORES_NODO[h.get("nodo_error")] || ERRORES_NODO.error);
