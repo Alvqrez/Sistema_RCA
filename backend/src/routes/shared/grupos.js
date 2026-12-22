@@ -395,17 +395,29 @@ router.put("/:id", soloAdmin, (req, res) => {
   if (horario.error) return res.status(400).json({ error: horario.error });
   const camposHorario = horario.definido ? ", dias_clase = ?, hora_inicio = ?, hora_fin = ?" : "";
   const valoresHorario = horario.definido ? [horario.dias, horario.hi, horario.hf] : [];
+  // El maestro solo cambia si viene en la petición; lo ya calificado conserva a quien lo registró
+  const cambiaMaestro = "rfc" in req.body;
+  const rfc = String(req.body.rfc ?? "").trim();
+  if (cambiaMaestro && !rfc) return res.status(400).json({ error: "Elige el maestro del grupo" });
   db.query(
-    `UPDATE grupo SET limite_alumnos = ?, estatus = ?${camposHorario} WHERE id_grupo = ?`,
+    `UPDATE grupo SET limite_alumnos = ?, estatus = ?${camposHorario}${cambiaMaestro ? ", rfc = ?" : ""} WHERE id_grupo = ?`,
     [
       limite_alumnos ?? 30,
       estatus ?? "Activo",
       ...valoresHorario,
+      ...(cambiaMaestro ? [rfc] : []),
       req.params.id,
     ],
     (err, result) => {
-      if (err)
+      if (err) {
+        if (err.code === "ER_NO_REFERENCED_ROW_2")
+          return res.status(400).json({ error: "El maestro seleccionado no existe." });
+        if (err.code === "ER_DUP_ENTRY")
+          return res.status(409).json({
+            error: "Este maestro ya tiene un grupo asignado para esta materia en este periodo.",
+          });
         return res.status(500).json({ error: "Error interno del servidor" });
+      }
       if (result.affectedRows === 0)
         return res.status(404).json({ error: "Grupo no encontrado" });
       res.json({ success: true, mensaje: "Grupo actualizado" });

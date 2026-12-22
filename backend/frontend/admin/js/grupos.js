@@ -54,8 +54,9 @@ async function cargarMaestrosSelect() {
   const maestros = await res.json();
   sel.innerHTML = `<option value="">-- Selecciona un maestro --</option>`;
   maestros.forEach((m) => {
-    sel.innerHTML += `<option value="${m.rfc}">${m.nombre} ${m.apellido_paterno}</option>`;
+    sel.innerHTML += `<option value="${esc(m.rfc)}">${esc(m.nombre)} ${esc(m.apellido_paterno)}</option>`;
   });
+  document.getElementById("editMaestro").innerHTML = sel.innerHTML;
 }
 
 // ─── Modal Nuevo Grupo ────────────────────────────────────────────────────────
@@ -503,6 +504,7 @@ async function editarGrupo(id_grupo) {
 
     document.getElementById("editGrupoId").textContent = g.nombre_grupo || `Grupo #${id_grupo}`;
     ponerHorario("edit", g.dias_clase, g.hora_inicio, g.hora_fin);
+    document.getElementById("editMaestro").value = g.rfc;
     document.getElementById("editLimite").value = g.limite_alumnos ?? 30;
     document.getElementById("editEstatus").value = g.estatus ?? "Activo";
     document.getElementById("editGrupoError").style.display = "none";
@@ -535,6 +537,13 @@ async function guardarEdicionGrupo() {
     return;
   }
   Object.assign(body, horarioEdit);
+  const maestro = document.getElementById("editMaestro").value;
+  if (!maestro) {
+    errEl.textContent = "Elige el maestro del grupo.";
+    errEl.style.display = "block";
+    return;
+  }
+  body.rfc = maestro;
 
   try {
     const r = await fetch(`${API_URL}/api/grupos/${_editGrupoId}`, {

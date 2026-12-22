@@ -303,147 +303,155 @@ router.delete("/administradores/:id", soloAdmin, (req, res) => {
 
 // ── RESPALDO ───────────────────────────────────────────────────────────────────
 
+// Tablas del respaldo, de las que no dependen de nadie a las que dependen de otras.
+// Quedan fuera nodo_sync y nodo_pendiente: se vuelven a llenar al sincronizar con NODO.
+const TABLAS_RESPALDO = [
+  { clave: "carreras", tabla: "carrera" },
+  { clave: "periodos", tabla: "periodo_escolar" },
+  { clave: "materias", tabla: "materia" },
+  { clave: "unidades", tabla: "unidad" },
+  { clave: "alumnos", tabla: "alumno" },
+  { clave: "maestros", tabla: "maestro" },
+  { clave: "administradores", tabla: "administrador" },
+  { clave: "usuarios", tabla: "usuario" },
+  { clave: "reticula", tabla: "reticula" },
+  { clave: "tipo_actividad", tabla: "tipo_actividad" },
+  { clave: "unidad_tipo_actividad", tabla: "unidad_tipo_actividad" },
+  { clave: "materia_actividad", tabla: "materia_actividad" },
+  { clave: "grupos", tabla: "grupo" },
+  { clave: "grupo_unidad", tabla: "grupo_unidad" },
+  { clave: "grupo_unidad_layout", tabla: "grupo_unidad_layout" },
+  { clave: "config_evaluacion_unidad", tabla: "config_evaluacion_unidad" },
+  { clave: "inscripciones", tabla: "inscripcion" },
+  { clave: "actividades", tabla: "actividad" },
+  { clave: "resultado_actividad", tabla: "resultado_actividad" },
+  { clave: "calificaciones_unidad", tabla: "calificacion_unidad" },
+  { clave: "calificaciones_final", tabla: "calificacion_final" },
+  { clave: "bonus_unidad", tabla: "bonusunidad" },
+  { clave: "bonus_final", tabla: "bonusfinal" },
+  { clave: "modificaciones_final", tabla: "modificacionfinal" },
+  { clave: "clases", tabla: "sesion_clase" },
+  { clave: "asistencia", tabla: "asistencia" },
+];
+
 // ─── GET exportar respaldo completo del sistema ────────────────────────────
-router.get("/backup", soloAdmin, (req, res) => {
+router.get("/backup", soloAdmin, async (req, res) => {
   console.log(`[BACKUP] ${new Date().toISOString()} — usuario: ${req.usuario.username} (${req.usuario.id_referencia}) descargó el respaldo del sistema`);
-  const tablas = {
-    carreras: "SELECT * FROM carrera",
-    periodos: "SELECT * FROM periodo_escolar",
-    materias: "SELECT * FROM materia",
-    unidades: "SELECT * FROM unidad",
-    alumnos: "SELECT * FROM alumno",
-    maestros: "SELECT * FROM maestro",
-    administradores: "SELECT * FROM administrador",
-    usuarios: "SELECT * FROM usuario",
-    reticula: "SELECT * FROM reticula",
-    grupos: "SELECT * FROM grupo",
-    inscripciones: "SELECT * FROM inscripcion",
-    tipo_actividad: "SELECT * FROM tipo_actividad",
-    materia_actividad: "SELECT * FROM materia_actividad",
-    actividades: "SELECT * FROM actividad",
-    resultado_actividad: "SELECT * FROM resultado_actividad",
-    calificaciones_unidad: "SELECT * FROM calificacion_unidad",
-    calificaciones_final: "SELECT * FROM calificacion_final",
-    bonus_unidad: "SELECT * FROM bonusunidad",
-    bonus_final: "SELECT * FROM bonusfinal",
-    modificaciones_final: "SELECT * FROM modificacionfinal",
-  };
-
-  const keys = Object.keys(tablas);
-  const resultado = {};
-  let pendientes = keys.length;
-
-  keys.forEach((key) => {
-    db.query(tablas[key], (err, rows) => {
-      resultado[key] = err ? [] : rows;
-      if (--pendientes === 0) {
-        res.setHeader("Content-Type", "application/json");
-        res.setHeader(
-          "Content-Disposition",
-          `attachment; filename="rca_backup_${new Date().toISOString().slice(0, 10)}.json"`,
-        );
-        res.json({
-          sistema: "RCA",
-          version: "1.1",
-          fecha_backup: new Date().toISOString(),
-          datos: resultado,
-        });
+  let conn;
+  try {
+    conn = await db.promise().getConnection();
+    // Todas las tablas se leen en el mismo instante
+    await conn.query("START TRANSACTION WITH CONSISTENT SNAPSHOT");
+    const datos = {};
+    for (const { clave, tabla } of TABLAS_RESPALDO) {
+      try {
+        // dateStrings: fechas y horas tal como están guardadas, sin pasar por la zona horaria
+        [datos[clave]] = await conn.query({ sql: `SELECT * FROM \`${tabla}\``, dateStrings: true });
+      } catch (e) {
+        if (e.code !== "ER_NO_SUCH_TABLE") throw e; // base sin alguna migración
+        datos[clave] = [];
       }
+    }
+    await conn.query("COMMIT");
+    res.setHeader(
+      "Content-Disposition",
+      `attachment; filename="rca_backup_${new Date().toISOString().slice(0, 10)}.json"`,
+    );
+    res.json({
+      sistema: "RCA",
+      version: "1.2",
+      fecha_backup: new Date().toISOString(),
+      datos,
     });
-  });
+  } catch (e) {
+    console.error("[BACKUP]", e.message);
+    if (conn) await conn.query("ROLLBACK").catch(() => {});
+    res.status(500).json({ error: "No se pudo generar el respaldo" });
+  } finally {
+    if (conn) conn.release();
+  }
 });
 
 // ─── POST importar respaldo JSON ──────────────────────────────────────────
+// Reemplaza los registros que ya existen por los del archivo; lo que no está en el archivo se conserva.
 router.post("/backup/restore", soloAdmin, async (req, res) => {
-  const { datos, sistema } = req.body;
+  const { datos, sistema } = req.body || {};
 
   if (!datos || sistema !== "RCA")
     return res
       .status(400)
       .json({ error: "El archivo no es un respaldo válido del sistema RCA" });
 
-  const orden = [
-    { clave: "carreras", tabla: "carrera" },
-    { clave: "periodos", tabla: "periodo_escolar" },
-    { clave: "materias", tabla: "materia" },
-    { clave: "unidades", tabla: "unidad" },
-    { clave: "alumnos", tabla: "alumno" },
-    { clave: "maestros", tabla: "maestro" },
-    { clave: "administradores", tabla: "administrador" },
-    { clave: "usuarios", tabla: "usuario" },
-    { clave: "reticula", tabla: "reticula" },
-    { clave: "grupos", tabla: "grupo" },
-    { clave: "inscripciones", tabla: "inscripcion" },
-    { clave: "tipo_actividad", tabla: "tipo_actividad" },
-    { clave: "materia_actividad", tabla: "materia_actividad" },
-    { clave: "actividades", tabla: "actividad" },
-    { clave: "resultado_actividad", tabla: "resultado_actividad" },
-    { clave: "calificaciones_unidad", tabla: "calificacion_unidad" },
-    { clave: "calificaciones_final", tabla: "calificacion_final" },
-    { clave: "bonus_unidad", tabla: "bonusunidad" },
-    { clave: "bonus_final", tabla: "bonusfinal" },
-    { clave: "modificaciones_final", tabla: "modificacionfinal" },
-  ];
-
-  const q = (sql, params = []) =>
-    new Promise((resolve, reject) =>
-      db.query(sql, params, (err, r) => (err ? reject(err) : resolve(r))),
-    );
-
+  // Los respaldos 1.1 traen las fechas en UTC («2026-12-17T06:00:00.000Z»): se regresan a la hora local
+  const p2 = (n) => String(n).padStart(2, "0");
+  const valor = (v) => {
+    if (typeof v !== "string" || !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}/.test(v)) return v;
+    const d = new Date(v);
+    return `${d.getFullYear()}-${p2(d.getMonth() + 1)}-${p2(d.getDate())} ${p2(d.getHours())}:${p2(d.getMinutes())}:${p2(d.getSeconds())}`;
+  };
+  const LOTE = 200;
   const resumen = {};
+  let conn;
 
   try {
-    await q("SET FOREIGN_KEY_CHECKS = 0");
+    // Una sola conexión: FOREIGN_KEY_CHECKS vale por conexión, y sin él REPLACE borraría en cascada
+    conn = await db.promise().getConnection();
+    await conn.query("SET FOREIGN_KEY_CHECKS = 0");
+    await conn.beginTransaction();
 
-    for (const { clave, tabla } of orden) {
-      const filas = datos[clave];
-      if (!filas || !Array.isArray(filas) || filas.length === 0) {
-        resumen[clave] = { insertadas: 0, omitidas: 0 };
-        continue;
-      }
-
+    for (const { clave, tabla } of TABLAS_RESPALDO) {
+      const filas = Array.isArray(datos[clave]) ? datos[clave] : [];
       let insertadas = 0,
         omitidas = 0;
 
-      for (const fila of filas) {
-        const cols = Object.keys(fila);
-        const vals = cols.map((c) => {
-          const v = fila[c];
-          if (
-            typeof v === "string" &&
-            /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}/.test(v)
-          ) {
-            return v.replace("T", " ").slice(0, 19);
-          }
-          return v;
-        });
-        const colsStr = cols.map((c) => `\`${c}\``).join(", ");
-        const placeholders = cols.map(() => "?").join(", ");
-        const sql = `REPLACE INTO \`${tabla}\` (${colsStr}) VALUES (${placeholders})`;
+      for (let i = 0; i < filas.length; i += LOTE) {
+        const lote = filas.slice(i, i + LOTE);
+        const cols = Object.keys(lote[0] || {});
+        const insertar = (grupo) =>
+          conn.query("REPLACE INTO ?? (??) VALUES ?", [tabla, cols, grupo.map((f) => cols.map((c) => valor(f[c])))]);
         try {
-          const r = await q(sql, vals);
-          if (r.affectedRows) insertadas++;
-          else omitidas++;
-        } catch (_) {
-          omitidas++;
+          await insertar(lote);
+          insertadas += lote.length;
+        } catch (e) {
+          if (e.fatal) throw e;
+          // Alguna fila del lote no entra: se intentan una por una
+          for (const fila of lote) {
+            try {
+              await insertar([fila]);
+              insertadas++;
+            } catch (e2) {
+              if (e2.fatal) throw e2;
+              omitidas++;
+            }
+          }
         }
       }
 
       resumen[clave] = { insertadas, omitidas };
     }
 
-    await q("SET FOREIGN_KEY_CHECKS = 1");
-
+    await conn.commit();
+    console.log(`[RESTORE] ${new Date().toISOString()} — usuario: ${req.usuario.username} (${req.usuario.id_referencia}) restauró un respaldo`);
     return res.json({
       success: true,
       mensaje: "Respaldo restaurado correctamente",
       resumen,
     });
   } catch (err) {
-    await q("SET FOREIGN_KEY_CHECKS = 1").catch(() => {});
+    console.error("[RESTORE]", err.message);
+    if (conn) await conn.rollback().catch(() => {});
     return res
       .status(500)
-      .json({ error: "Error al restaurar el respaldo" });
+      .json({ error: "Error al restaurar el respaldo. No se cambió nada." });
+  } finally {
+    if (conn) {
+      try {
+        await conn.query("SET FOREIGN_KEY_CHECKS = 1");
+        conn.release();
+      } catch {
+        conn.destroy();
+      }
+    }
   }
 });
 

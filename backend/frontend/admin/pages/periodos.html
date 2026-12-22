@@ -229,41 +229,44 @@
       </div>
     </div>
 
-    <!-- ═══════════ MODAL CAMBIAR ESTATUS ═══════════ -->
-    <div id="modalEstatus" class="modal-overlay" onclick="modalClickFuera(event,'modalEstatus')">
+    <!-- ═══════════ MODAL EDITAR PERIODO ═══════════ -->
+    <div id="modalEditar" class="modal-overlay" onclick="modalClickFuera(event,'modalEditar')">
       <div class="modal-box">
         <div class="modal-header">
           <h3>
-            <iconify-icon icon="mdi:tag-edit-outline" style="vertical-align:middle;margin-right:6px"></iconify-icon>
-            Cambiar estatus
+            <iconify-icon icon="lucide:pencil" style="vertical-align:middle;margin-right:6px"></iconify-icon>
+            Editar periodo
           </h3>
-          <button class="modal-close-btn" onclick="cerrarModal('modalEstatus')">
+          <button class="modal-close-btn" onclick="cerrarModal('modalEditar')" aria-label="Cerrar">
             <iconify-icon icon="mdi:close"></iconify-icon>
           </button>
         </div>
         <div class="modal-body">
           <div class="fgroup">
-            <label>Periodo</label>
-            <input type="text" id="eInfoPeriodo" disabled />
+            <label for="eDesc">Nombre <span style="color:var(--danger)">*</span></label>
+            <select id="eDesc"></select>
           </div>
-
+          <div class="form-grid-2" style="grid-template-columns:repeat(auto-fit,minmax(min(150px,100%),1fr))">
+            <div class="fgroup">
+              <label for="eInicio">Fecha de inicio <span style="color:var(--danger)">*</span></label>
+              <input type="date" id="eInicio" onchange="estatusEditado()" />
+            </div>
+            <div class="fgroup">
+              <label for="eFin">Fecha de fin <span style="color:var(--danger)">*</span></label>
+              <input type="date" id="eFin" onchange="estatusEditado()" />
+            </div>
+          </div>
           <div class="fgroup">
-            <label>Nuevo estatus <span style="color:var(--danger)">*</span></label>
-            <select id="eEstatus">
-              <option value="Proximo">Proximo</option>
-              <option value="Vigente">Vigente (activo)</option>
-              <option value="Concluido">Concluido</option>
-            </select>
-            <small style="font-size:.74rem;color:var(--text-muted);margin-top:2px">
-              Si seleccionas <strong>Vigente</strong>, el periodo actualmente vigente pasará a Concluido.
-            </small>
+            <label for="eEstatus">Estatus</label>
+            <input type="text" id="eEstatus" disabled />
+            <small id="eNota" style="font-size:.74rem;color:var(--text-muted);margin-top:2px"></small>
           </div>
         </div>
         <div class="modal-footer">
-          <button class="btn btn-outline" onclick="cerrarModal('modalEstatus')">Cancelar</button>
-          <button class="btn btn-primary" onclick="guardarEstatus()">
+          <button class="btn btn-outline" onclick="cerrarModal('modalEditar')">Cancelar</button>
+          <button class="btn btn-primary" onclick="guardarEdicion()">
             <iconify-icon icon="mdi:content-save-outline"></iconify-icon>
-            Guardar estatus
+            Guardar cambios
           </button>
         </div>
       </div>
@@ -323,8 +326,8 @@
         document.getElementById('modalNuevo').addEventListener('keydown', function (e) {
           if (e.key === 'Enter') { e.preventDefault(); crearPeriodo(); }
         });
-        document.getElementById('modalEstatus').addEventListener('keydown', function (e) {
-          if (e.key === 'Enter') { e.preventDefault(); guardarEstatus(); }
+        document.getElementById('modalEditar').addEventListener('keydown', function (e) {
+          if (e.key === 'Enter' && e.target.tagName !== 'BUTTON') { e.preventDefault(); guardarEdicion(); }
         });
       });
 
@@ -358,14 +361,16 @@
         const fi = construirFecha("inicio");
         const ff = construirFecha("fin");
         if (!fi || !ff) return;
+        document.getElementById("pEstatus").value = estatusPorFechas(fi, ff);
+      }
+
+      function estatusPorFechas(fi, ff) {
         const hoy   = new Date(); hoy.setHours(0,0,0,0);
         const inicio = new Date(fi + "T00:00:00");
         const fin    = new Date(ff + "T00:00:00");
-        let estatus;
-        if (fin < hoy)        estatus = "Concluido";
-        else if (inicio > hoy) estatus = "Proximo";
-        else                   estatus = "Vigente";
-        document.getElementById("pEstatus").value = estatus;
+        if (fin < hoy)    return "Concluido";
+        if (inicio > hoy) return "Proximo";
+        return "Vigente";
       }
 
       function construirFecha(tipo) {
@@ -434,27 +439,52 @@
         } catch { showToast("Error de conexion", "error"); }
       }
 
-      /* ──── MODAL ESTATUS ──── */
-      function abrirModalEstatus(p) {
-        editandoId = p.id_periodo;
-        const anio = p.anio || (p.fecha_inicio ? p.fecha_inicio.toString().split("T")[0].substring(0,4) : "");
-        document.getElementById("eInfoPeriodo").value = p.descripcion + " " + anio;
-        document.getElementById("eEstatus").value     = p.estatus;
-        document.getElementById("modalEstatus").classList.add("active");
+      /* ──── MODAL EDITAR ──── */
+      function abrirModalEditar(id) {
+        const p = periodosCargados.find((x) => x.id_periodo === id);
+        if (!p) return;
+        editandoId = id;
+        const nombres = Object.keys(RANGOS);
+        if (!nombres.includes(p.descripcion)) nombres.unshift(p.descripcion);
+        document.getElementById("eDesc").innerHTML = nombres.map((n) => `<option value="${esc(n)}">${esc(n)}</option>`).join("");
+        document.getElementById("eDesc").value   = p.descripcion;
+        document.getElementById("eInicio").value = String(p.fecha_inicio || "").split("T")[0];
+        document.getElementById("eFin").value    = String(p.fecha_fin || "").split("T")[0];
+        estatusEditado();
+        document.getElementById("modalEditar").classList.add("active");
       }
 
-      async function guardarEstatus() {
-        const estatus = document.getElementById("eEstatus").value;
+      function estatusEditado() {
+        const fi = document.getElementById("eInicio").value;
+        const ff = document.getElementById("eFin").value;
+        const estatus = fi && ff ? estatusPorFechas(fi, ff) : "";
+        document.getElementById("eEstatus").value = estatus;
+        const otro = periodosCargados.find((x) => x.estatus === "Vigente" && x.id_periodo !== editandoId);
+        document.getElementById("eNota").textContent = estatus === "Vigente" && otro
+          ? `Se asigna según las fechas. Al guardar, «${otro.descripcion} ${otro.anio}» pasará a Concluido.`
+          : "Se asigna según las fechas.";
+      }
+
+      async function guardarEdicion() {
+        const descripcion  = document.getElementById("eDesc").value;
+        const fecha_inicio = document.getElementById("eInicio").value;
+        const fecha_fin    = document.getElementById("eFin").value;
+        if (!descripcion || !fecha_inicio || !fecha_fin) {
+          showToast("Completa el nombre y las dos fechas", "error"); return;
+        }
+        if (fecha_inicio >= fecha_fin) {
+          showToast("La fecha de inicio debe ser anterior a la de fin", "error"); return;
+        }
         try {
           const r = await fetch(`${API_URL}/api/periodos/${editandoId}`, {
             method: "PUT",
             headers: { "Content-Type": "application/json", Authorization: "Bearer " + tk() },
-            body: JSON.stringify({ estatus })
+            body: JSON.stringify({ descripcion, fecha_inicio, fecha_fin, estatus: estatusPorFechas(fecha_inicio, fecha_fin) })
           });
           const d = await r.json();
           if (d.success) {
-            showToast("Estatus actualizado");
-            cerrarModal("modalEstatus");
+            showToast("Periodo actualizado");
+            cerrarModal("modalEditar");
             cargarPeriodos();
           } else {
             showToast(d.error || "Error al actualizar", "error");
@@ -495,7 +525,9 @@
             <td style="font-size:.82rem">${fmtFecha(p.fecha_inicio)}</td>
             <td style="font-size:.82rem">${fmtFecha(p.fecha_fin)}</td>
             <td><span class="badge-estatus ${col}">${p.estatus}</span></td>
-            <td>${btnDel}</td>
+            <td style="white-space:nowrap"><button class="btn btn-sm btn-outline" onclick="abrirModalEditar(${p.id_periodo})" title="Editar periodo" aria-label="Editar periodo">
+                <iconify-icon icon="lucide:pencil"></iconify-icon>
+               </button> ${btnDel}</td>
           </tr>`;
         });
       }

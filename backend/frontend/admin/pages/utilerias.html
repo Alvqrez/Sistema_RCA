@@ -398,7 +398,7 @@
               Incluye:
               <strong
                 >alumnos, maestros, materias, grupos, inscripciones, unidades,
-                actividades, calificaciones y bonus</strong
+                actividades, calificaciones, bonus, clases y asistencia</strong
               >. Descarga como JSON con fecha y hora.
             </div>
             <button
@@ -444,9 +444,9 @@
                 icon="lucide:triangle-alert"
                 style="vertical-align: middle; margin-right: 4px"
               ></iconify-icon>
-              Solo importa registros <strong>nuevos</strong> (no sobreescribe
-              datos existentes). Usa el archivo generado por esta misma
-              herramienta.
+              <strong>Reemplaza</strong> los datos actuales por los del archivo,
+              incluidas calificaciones y contraseñas. Lo que se creó después del
+              respaldo se conserva.
             </div>
 
             <!-- Zona drag & drop -->
@@ -493,7 +493,7 @@
             <button
               class="btn btn-primary"
               id="btnRestaurar"
-              onclick="importarBackup()"
+              onclick="confirmarRestaurar()"
               style="width: 100%"
               disabled
             >
@@ -876,6 +876,41 @@
       </div>
     </div>
 
+    <!-- ── Modal: confirmar restauración ────────────────────────────── -->
+    <div class="modal-overlay" id="modalRestaurar">
+      <div class="modal-panel modal-sm" role="dialog" aria-modal="true" aria-labelledby="modalRestaurarTitulo">
+        <div class="modal-header">
+          <h2 id="modalRestaurarTitulo">Restaurar respaldo</h2>
+          <button
+            class="modal-close"
+            aria-label="Cerrar"
+            onclick="document.getElementById('modalRestaurar').classList.remove('visible')"
+          ><iconify-icon icon="lucide:x"></iconify-icon></button>
+        </div>
+        <div class="modal-body">
+          <p style="margin: 0">
+            Los datos volverán a como estaban el <strong id="restaurarFecha"></strong>.
+            Los cambios hechos después en esos registros, como calificaciones y
+            contraseñas, se perderán. No se puede deshacer.
+          </p>
+          <p style="margin: 10px 0 0; font-size: 0.84rem; color: var(--text-muted)">
+            Si tienes duda, genera antes un respaldo de hoy.
+          </p>
+        </div>
+        <div class="modal-footer">
+          <button
+            class="btn btn-outline"
+            onclick="document.getElementById('modalRestaurar').classList.remove('visible')"
+          >
+            Cancelar
+          </button>
+          <button class="btn btn-danger" onclick="importarBackup()">
+            Reemplazar datos
+          </button>
+        </div>
+      </div>
+    </div>
+
     <div id="toast-container"></div>
     <script src="../../shared/js/config.js"></script>
     <script src="../../shared/js/sidebar.js"></script>
@@ -1240,6 +1275,9 @@
               `Grupos: <strong>${(d.grupos || []).length}</strong>`,
               `Inscripciones: <strong>${(d.inscripciones || []).length}</strong>`,
               `Calificaciones (unidad): <strong>${(d.calificaciones_unidad || []).length}</strong>`,
+              Array.isArray(d.asistencia)
+                ? `Clases: <strong>${(d.clases || []).length}</strong><br/>Registros de asistencia: <strong>${d.asistencia.length}</strong>`
+                : "Este respaldo es de una versión anterior: no trae la asistencia ni las unidades de cada grupo.",
             ];
             sumEl.innerHTML = lineas.join("<br/>");
             sumEl.style.display = "block";
@@ -1260,7 +1298,16 @@
         reader.readAsText(file);
       }
 
+      function confirmarRestaurar() {
+        if (!_backupData) return;
+        document.getElementById("restaurarFecha").textContent = new Date(
+          _backupData.fecha_backup,
+        ).toLocaleString("es-MX", { dateStyle: "long", timeStyle: "short" });
+        document.getElementById("modalRestaurar").classList.add("visible");
+      }
+
       async function importarBackup() {
+        document.getElementById("modalRestaurar").classList.remove("visible");
         if (!_backupData) return;
         const btn = document.getElementById("btnRestaurar");
         const okEl = document.getElementById("restoreOk");
@@ -1312,15 +1359,15 @@
           const sumEl = document.getElementById("restoreSummary");
           const lineas = Object.entries(s).map(
             ([k, v]) =>
-              `${k}: <strong>${v.insertadas}</strong> nuevos, ${v.omitidas} omitidos`,
+              `${esc(k.replaceAll("_", " "))}: <strong>${v.insertadas}</strong>${v.omitidas ? `, ${v.omitidas} no se pudieron restaurar` : ""}`,
           );
           sumEl.innerHTML = `
-            <strong style="color:var(--success,#16a34a)">Importación completada</strong><br/>
-            Total nuevos registros: <strong>${total}</strong> | Omitidos (ya existían): ${omitidas}<br/><br/>
+            <strong style="color:var(--success,#16a34a)">Restauración completada</strong><br/>
+            Registros restaurados: <strong>${total}</strong>${omitidas ? ` | No se pudieron restaurar: ${omitidas}` : ""}<br/><br/>
             ${lineas.join("<br/>")}
           `;
           okEl.style.display = "block";
-          toast(`Respaldo importado: ${total} registros nuevos`, "success");
+          toast(`Respaldo restaurado: ${total} registros`, "success");
         } catch {
           errEl.textContent = "Error de conexión con el servidor.";
           errEl.style.display = "block";

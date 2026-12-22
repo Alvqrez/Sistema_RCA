@@ -16,6 +16,7 @@ function fechaAISO(ddmmyyyy) {
 // ─────────────────────────────────────────────────────────────────────────────
 let alumnosGlobal = [];
 let modoEdicion = false;
+let sinApellidoPrevio = false; // alumnos que llegaron de NODO con un solo nombre
 let no_controlEditando = null;
 let csvData = [];
 
@@ -294,8 +295,18 @@ function actualizarCamposAuto(no_control) {
 }
 
 // ─── Abrir modal Nuevo alumno ─────────────────────────────────────────────────
+// El correo se genera al registrar; al editar se puede corregir
+function mostrarCorreoEditable(editable) {
+  document.getElementById("correoAuto").style.display = editable ? "none" : "";
+  document.getElementById("correoAutoNota").style.display = editable ? "none" : "";
+  document.getElementById("identidadAutoBadge").style.display = editable ? "none" : "";
+  document.getElementById("correoAutoBadge").style.display = editable ? "none" : "";
+  document.getElementById("f_correo").style.display = editable ? "" : "none";
+}
+
 async function abrirModalNuevo() {
   modoEdicion = false;
+  mostrarCorreoEditable(false);
   no_controlEditando = null;
   limpiarForm();
 
@@ -349,6 +360,8 @@ async function editarAlumno(no_control) {
 
   modoEdicion = true;
   no_controlEditando = no_control;
+  sinApellidoPrevio = !a.apellido_paterno;
+  mostrarCorreoEditable(true);
 
   document.getElementById("modalTitulo").textContent = "Editar alumno";
   document.getElementById("btnGuardar").innerHTML =
@@ -371,8 +384,8 @@ async function editarAlumno(no_control) {
   ["f_nombre", "f_ap_pat", "f_ap_mat"].forEach((id) => {
     const el = document.getElementById(id);
     if (el) {
-      el.disabled = true;
-      el.style.opacity = "0.6";
+      el.disabled = false;
+      el.style.opacity = "";
     }
   });
   document.getElementById("f_nombre").value = a.nombre ?? "";
@@ -380,7 +393,7 @@ async function editarAlumno(no_control) {
   document.getElementById("f_ap_mat").value = a.apellido_materno ?? "";
 
   document.getElementById("f_carrera").value = a.id_carrera ?? "";
-  document.getElementById("f_carrera").disabled = true;
+  document.getElementById("f_carrera").disabled = false;
 
   // Campos editables
   document.getElementById("f_curp").value = a.curp ?? "";
@@ -417,6 +430,14 @@ async function guardarAlumno() {
     }
   }
 
+  const correo_institucional = document.getElementById("f_correo").value.trim();
+  if (modoEdicion && (!nombre || (!apellido_paterno && !sinApellidoPrevio) || !id_carrera || !correo_institucional)) {
+    errEl.textContent =
+      "Nombre, apellido paterno, carrera y correo institucional son obligatorios.";
+    errEl.style.display = "block";
+    return;
+  }
+
   // Validar CURP si se proporcionó
   if (curpVal && curpVal.length !== 18) {
     errEl.textContent = `El CURP debe tener exactamente 18 caracteres (actualmente: ${curpVal.length}).`;
@@ -430,9 +451,15 @@ async function guardarAlumno() {
   btn.innerHTML = `<span class="spinner"></span> Guardando…`;
 
   // Body: el backend genera no_control, correo y contraseña en POST.
-  // En PUT solo se actualizan los campos editables (no nombre/apellidos/correo).
+  // En PUT el número de control y el usuario no cambian.
   const body = modoEdicion
     ? {
+        nombre,
+        apellido_paterno,
+        apellido_materno:
+          document.getElementById("f_ap_mat").value.trim() || null,
+        id_carrera,
+        correo_institucional,
         curp: curpVal || null,
         fecha_nacimiento: fecha_nacimiento || null,
         tel_celular: document.getElementById("f_celular").value.trim() || null,

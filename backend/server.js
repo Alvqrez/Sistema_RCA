@@ -21,7 +21,7 @@ const app = express();
 app.set("trust proxy", 1);
 const PORT = process.env.PORT || 3000;
 const db = require("./src/db");
-const { verificarToken } = require("./src/middleware/auth");
+const { verificarToken, soloAdmin } = require("./src/middleware/auth");
 
 // ── A-4: headers de seguridad HTTP ────────────────────────────────────────
 app.use(
@@ -72,6 +72,8 @@ app.use(
   }),
 );
 
+// Restaurar un respaldo necesita más espacio (la asistencia crece cada día); solo administración
+app.post("/api/admin/backup/restore", soloAdmin, express.json({ limit: "100mb" }));
 app.use(express.json({ limit: "10mb" }));
 app.use(express.urlencoded({ extended: true }));
 

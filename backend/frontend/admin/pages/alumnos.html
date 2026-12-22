@@ -271,7 +271,7 @@
             <p class="modal-section-label">
               <iconify-icon icon="lucide:id-card"></iconify-icon>
               Identificación
-              <span class="auto-badge">automático</span>
+              <span class="auto-badge" id="identidadAutoBadge">automático</span>
             </p>
             <div class="form-grid-2">
               <div class="form-group">
@@ -293,16 +293,16 @@
               <div class="form-group span-2">
                 <label>
                   Correo institucional
-                  <span class="auto-badge-label">automático</span>
+                  <span class="auto-badge-label" id="correoAutoBadge">automático</span>
                 </label>
-                <div class="readonly-display">
+                <div class="readonly-display" id="correoAuto">
                   <iconify-icon icon="lucide:mail"></iconify-icon>
                   <span class="rd-value" id="display_correo"
                     >Se generará al registrar</span
                   >
-                  <input type="hidden" id="f_correo" />
                 </div>
-                <div class="info-hint">
+                <input type="email" id="f_correo" maxlength="100" aria-label="Correo institucional" style="display: none" />
+                <div class="info-hint" id="correoAutoNota">
                   <iconify-icon icon="lucide:info"></iconify-icon>
                   <span
                     >Prefijo <strong>L</strong> + número de control +

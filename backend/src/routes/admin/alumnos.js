@@ -207,24 +207,50 @@ router.post("/", soloAdmin, async (req, res) => {
 });
 
 // ─── PUT editar alumno ────────────────────────────────────────────────────────
+// Nombre, apellidos, carrera y correo institucional solo cambian si vienen en la petición.
 router.put("/:no_control", soloAdmin, (req, res) => {
   const { curp, fecha_nacimiento, tel_celular, correo_personal } = req.body;
+  const texto = (v) => String(v ?? "").trim();
+
+  const campos = ["curp = ?", "fecha_nacimiento = ?", "tel_celular = ?", "correo_personal = ?"];
+  const valores = [
+    curp?.trim().toUpperCase() || null,
+    fecha_nacimiento || null,
+    tel_celular || null,
+    correo_personal || null,
+  ];
+
+  const editables = [
+    { campo: "nombre", etiqueta: "El nombre", max: 80, obligatorio: true },
+    { campo: "apellido_paterno", etiqueta: "El apellido paterno", max: 50 },
+    { campo: "apellido_materno", etiqueta: "El apellido materno", max: 50, nulo: true },
+    { campo: "id_carrera", etiqueta: "La carrera", max: 10, obligatorio: true },
+    { campo: "correo_institucional", etiqueta: "El correo institucional", max: 100, obligatorio: true },
+  ];
+  for (const { campo, etiqueta, max, obligatorio, nulo } of editables) {
+    if (!(campo in req.body)) continue;
+    const valor = texto(req.body[campo]);
+    if (obligatorio && !valor) return res.status(400).json({ error: `${etiqueta} no puede quedar en blanco.` });
+    if (valor.length > max) return res.status(400).json({ error: `${etiqueta} no puede exceder ${max} caracteres.` });
+    if (campo === "correo_institucional" && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(valor))
+      return res.status(400).json({ error: "El correo institucional no es válido." });
+    campos.push(`${campo} = ?`);
+    valores.push(nulo ? valor || null : valor);
+  }
 
   db.query(
-    `UPDATE alumno
-     SET curp = ?, fecha_nacimiento = ?, tel_celular = ?, correo_personal = ?
-     WHERE no_control = ?`,
-    [
-      curp?.trim().toUpperCase() || null,
-      fecha_nacimiento || null,
-      tel_celular || null,
-      correo_personal || null,
-      req.params.no_control,
-    ],
+    `UPDATE alumno SET ${campos.join(", ")} WHERE no_control = ?`,
+    [...valores, req.params.no_control],
     (err, result) => {
       if (err) {
         if (err.code === "ER_DUP_ENTRY")
-          return res.status(409).json({ error: "El CURP ya está registrado en otro alumno." });
+          return res.status(409).json({
+            error: err.message.toLowerCase().includes("correo")
+              ? "Ese correo ya está registrado en otro alumno."
+              : "El CURP ya está registrado en otro alumno.",
+          });
+        if (err.code === "ER_NO_REFERENCED_ROW_2")
+          return res.status(400).json({ error: "La carrera seleccionada no existe." });
         return res.status(500).json({ error: "Error interno del servidor" });
       }
       if (!result.affectedRows) return res.status(404).json({ error: "Alumno no encontrado" });

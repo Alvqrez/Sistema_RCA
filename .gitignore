@@ -32,8 +32,9 @@ backend/dev/
 *.bak
 *.sql.gz
 database/backups/
-backup*.json
+*backup*.json
 respaldo*.json
+rca_backup_*.json
 restaurar_*.sql
 
 # ── Logs ─────────────────────────────────────────────────────────────────
